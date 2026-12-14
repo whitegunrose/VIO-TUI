@@ -2,6 +2,8 @@ package store
 
 import (
 	"VIO/internal/model"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -373,5 +375,27 @@ func TestNormalizeKeepsTaskCadenceFieldsUS38(t *testing.T) {
 	got := out.Tasks[0]
 	if got.Cadence != model.CadenceDaily || !got.LastDone.Equal(done) || !got.SnoozeUntil.Equal(snooze) {
 		t.Fatalf("fields changed: %+v", got)
+	}
+}
+
+// US-33 regression (found by the weekly fuzz run, 2026-11-30): a task due in
+// the first hour of year 0 got a start time an hour earlier, in year -1.
+// time.Time can't write that as JSON, so the file could never be saved and
+// loading it failed with a plain error instead of a CorruptDataError.
+func TestLoadTaskDueAtStartOfYearZeroUS33(t *testing.T) {
+	raw := `{"tasks": [{"id": "t", "title": "x", "status": "in_progress", "due_at": "0000-01-01T00:30:00Z"}]}`
+	path := filepath.Join(t.TempDir(), "vio", dataFileName)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	data, err := loadAppDataFrom(path)
+	if err != nil {
+		t.Fatalf("load failed: %v", err)
+	}
+	if data.Tasks[0].DueAt == nil || data.Tasks[0].StartsAt != nil {
+		t.Fatalf("want the due date kept and no start time, got due %v start %v", data.Tasks[0].DueAt, data.Tasks[0].StartsAt)
 	}
 }

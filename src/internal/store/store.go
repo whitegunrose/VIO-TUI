@@ -411,9 +411,12 @@ func normalizeAppData(data model.AppData) (model.AppData, bool) {
 		// An undated task stays undated: it belongs in Brain Dump (US-38).
 		// Law S6.
 		if task.StartsAt == nil && task.DueAt != nil {
-			start := task.DueAt.Add(-1 * time.Hour)
-			task.StartsAt = &start
-			changed = true
+			// Skip a start time JSON can't hold (a due date in the first
+			// hour of year 0), or the file could never be saved (US-33)
+			if start := task.DueAt.Add(-1 * time.Hour); jsonYear(start) {
+				task.StartsAt = &start
+				changed = true
+			}
 		}
 
 		status := normalizeTaskStatus(task.Status)
@@ -466,4 +469,11 @@ func normalizeTaskStatus(status string) string {
 	default:
 		return "in_progress"
 	}
+}
+
+// jsonYear reports whether t can be written as JSON: time.Time's
+// MarshalJSON only accepts years 0 to 9999.
+func jsonYear(t time.Time) bool {
+	y := t.Year()
+	return y >= 0 && y <= 9999
 }
