@@ -144,3 +144,78 @@ func FuzzLoad(f *testing.F) {
 		}
 	})
 }
+
+// Law S5: loading any config.json bytes never panics. If the file can't be
+// used (bad JSON, or a token that won't decrypt with this computer's key),
+// the load reports an UnreadableConfigError and leaves the file exactly as it
+// was. If it can, saving what was loaded and loading again gives the same
+// config.
+func FuzzLoadCanvasConfig(f *testing.F) {
+	key := keyFor("laptop")
+	for _, cfg := range []CanvasConfig{
+		{Domain: "school.instructure.com", Token: fakeToken, PollMinutes: 5},
+		{Domain: "", Token: "", PollMinutes: 0},
+	} {
+		enc, err := encryptString(cfg.Token, key)
+		if err != nil {
+			f.Fatal(err)
+		}
+		b, _ := json.Marshal(storedConfig{CanvasDomain: cfg.Domain, TokenEnc: enc, PollMinutes: cfg.PollMinutes})
+		f.Add(b)
+	}
+	// A token saved under another key: the US-37 startup crash
+	other, _ := encryptString(fakeToken, keyFor("old-hostname"))
+	b, _ := json.Marshal(storedConfig{CanvasDomain: "school.instructure.com", TokenEnc: other, PollMinutes: 10})
+	f.Add(b)
+	for _, s := range []string{
+		``,
+		`{}`,
+		`null`,
+		`{"canvas_domain": "x", "canvas_token_enc": "not base64!", "poll_minutes": -3}`,
+		`{"canvas_domain": "x", "canvas_token_enc": "AAAA"}`,
+		`{"canvas_domain": "x", "canvas_token_enc": "sec`,
+		`{"poll_minutes": "five"}`,
+	} {
+		f.Add([]byte(s))
+	}
+
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		path := filepath.Join(t.TempDir(), "vio", configFileName)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		cfg, exists, err := loadCanvasConfigFrom(path, key)
+		if !exists {
+			t.Fatalf("an existing file was reported missing")
+		}
+		if err != nil {
+			var unreadable *UnreadableConfigError
+			if !errors.As(err, &unreadable) {
+				t.Fatalf("load error is not an UnreadableConfigError: %v", err)
+			}
+			if cfg.Token != "" {
+				t.Fatalf("an unreadable config returned a token")
+			}
+			after, _ := os.ReadFile(path)
+			if !bytes.Equal(after, raw) {
+				t.Fatalf("an unreadable config file was modified by load")
+			}
+			return
+		}
+
+		if err := saveCanvasConfigTo(path, cfg, key); err != nil {
+			t.Fatalf("save after load: %v", err)
+		}
+		again, _, err := loadCanvasConfigFrom(path, key)
+		if err != nil {
+			t.Fatalf("reload: %v", err)
+		}
+		if again != cfg {
+			t.Fatalf("save + load changed the config\nfirst:  %+v\nsecond: %+v", cfg, again)
+		}
+	})
+}

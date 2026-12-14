@@ -45,6 +45,7 @@ A law is a rule that must hold for every input, checked by a fuzz target. Give e
 | S2 | After normalizing, IDs are unique and every course reference is real | `FuzzNormalize` |
 | S3 | Loading any bytes never panics; an unreadable file is reported and left untouched; save then load gives the same data | `FuzzLoad` |
 | S4 | An assignment with no due date stays undated | `FuzzNormalize`, `TestNormalizeKeepsUndatedAssignment` |
+| S5 | Loading any `config.json` bytes never panics; a file that can't be used (bad JSON, or a token that won't decrypt) is reported as `UnreadableConfigError` and left untouched; save then load gives the same config | `FuzzLoadCanvasConfig`, `TestLoadCanvasConfigDifferentKeyUS37` |
 | C1 | Reading a `Link` header never panics, and the next URL comes from inside it | `FuzzNextLink` |
 | C2 | Merging keeps Canvas's course list and order, and each course keeps the user's room, meetings and notes | `FuzzMergeCourses` |
 

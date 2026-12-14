@@ -48,3 +48,26 @@ func TestSyncStatusRender(t *testing.T) {
 		t.Errorf("failed: %q", got)
 	}
 }
+
+// US-37: an unreadable saved token shows "needs reconnecting" until settings
+// are saved again.
+func TestSyncStatusNeedsReconnect(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.Local)
+	s := newSyncStatus()
+
+	s.NeedsReconnect()
+	if got := plain(s.Render(now)); !strings.Contains(got, "needs reconnecting") || !strings.Contains(got, "c to reconnect") {
+		t.Errorf("needs reconnect: %q", got)
+	}
+
+	s.SetConfigured(true)
+	if got := plain(s.Render(now)); strings.Contains(got, "reconnect") {
+		t.Errorf("after saving a token: %q", got)
+	}
+
+	s.NeedsReconnect()
+	s.SetConfigured(false)
+	if got := plain(s.Render(now)); !strings.Contains(got, "not set up") {
+		t.Errorf("after saving without a token: %q", got)
+	}
+}
