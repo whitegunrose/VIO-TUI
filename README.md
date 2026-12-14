@@ -79,7 +79,7 @@ Follow the steps below to get VIO-TUI running on your local machine.
 
 ### Prerequisites
 
-- **Go 1.24+** — [Install Go](https://go.dev/dl/)
+- **Go 1.26+** — [Install Go](https://go.dev/dl/)
 
   ```sh
   go version   # verify installation
