@@ -408,10 +408,8 @@ func normalizeAppData(data model.AppData) (model.AppData, bool) {
 			task.CourseID = ""
 			changed = true
 		}
-		if task.DueAt == nil {
-			task.DueAt = def.DueAt
-			changed = true
-		}
+		// An undated task stays undated: it belongs in Brain Dump (US-38).
+		// Law S6.
 		if task.StartsAt == nil && task.DueAt != nil {
 			start := task.DueAt.Add(-1 * time.Hour)
 			task.StartsAt = &start

@@ -133,6 +133,10 @@ Task
        StartsAt    *time.Time `json:"starts_at,omitempty"`
        DueAt       *time.Time `json:"due_at,omitempty"`
        Description string     `json:"description,omitempty"`
+
+       Cadence     string     `json:"cadence,omitempty"`
+       LastDone    *time.Time `json:"last_done,omitempty"`
+       SnoozeUntil *time.Time `json:"snooze_until,omitempty"`
    }
 
 Represents a user-created task or reminder.
@@ -145,7 +149,27 @@ Common statuses:
 - ``overdue``
 - ``complete``
 
-``DueAt`` stores both date and time. A task can become overdue automatically after its due time passes.
+``DueAt`` stores both date and time. A task can become overdue automatically after its due time passes. ``DueAt`` is optional: an undated task stays undated.
+
+``Cadence`` is ``daily``, ``weekly`` or empty (a one-off task). ``LastDone`` is when a daily or weekly task was last done, and ``SnoozeUntil`` keeps a task out of Now until that day. All three are optional.
+
+Buckets
+~~~~~~~
+
+.. code-block:: go
+
+   func Bucket(t Task, now time.Time) TaskBucket
+
+Returns where a task belongs at ``now``: ``BucketNow``, ``BucketLater``, ``BucketBrainDump`` or ``BucketArchive``. The bucket is computed every time and never stored. Days are local calendar days. Rules, checked in order:
+
+1. A done one-off task goes to Archive.
+2. A task snoozed until a day after today goes to Later.
+3. A one-off task with no due date goes to Brain Dump.
+4. A daily or weekly task not yet done today (daily) or this Monday-to-Sunday week (weekly) goes to Now; one already done goes to Later.
+5. A one-off task that is overdue or due within 7 days (by the end of the 7th day after today) goes to Now.
+6. Any other one-off task goes to Later.
+
+Laws B1 to B3 in ``docs/testing.md``.
 
 AppData
 ~~~~~~~

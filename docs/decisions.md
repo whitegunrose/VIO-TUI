@@ -13,6 +13,11 @@ Affects: <packages, laws, files>
 
 ---
 
+## 2026-12-14 · US-38 · Task buckets are derived; undated tasks stay undated
+Decision: A task's bucket (Now, Later, Brain Dump, Archive) is computed by `model.Bucket(task, now)` from its fields and never stored. US-38 adds the optional task fields `Cadence`, `LastDone` and `SnoozeUntil` that the rules need; US-39 adds the keys that set them. `normalizeAppData` no longer gives an undated task a sample due date, so undated tasks land in Brain Dump. A daily or weekly task already done this period goes to Later.
+Why: Follows the Notion home page, where Bucket is a formula and dailies reset themselves. The sample date made Brain Dump impossible to reach.
+Affects: `internal/model` (bucket.go), `internal/store` (normalize); laws B1–B3, S6
+
 ## 2026-11-24 · (workflow) · Claude Chat builds; Claude Code retired
 Decision: Claude Code is no longer used. Claude Chat plans and also writes the code and tests in this repo, from a plan I approve. The other rules stay: Claude never commits or pushes, no Claude attribution anywhere, one branch per story merged through a PR that I run. Replaces "Chat decides, Claude Code builds" (below).
 Why: My call: one place for planning and building.

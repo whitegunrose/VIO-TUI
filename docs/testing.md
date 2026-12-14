@@ -27,7 +27,7 @@ Not unit-tested on purpose: `internal/views` and `main.go` wiring. Keep logic ou
 
 ## Laws
 
-A law is a rule that must hold for every input, checked by a fuzz target. Give each new law the next ID for its package (D = dates, M = model, S = store, C = canvas) and write the ID in a comment in the test.
+A law is a rule that must hold for every input, checked by a fuzz target. Give each new law the next ID for its package (D = dates, M = model, S = store, C = canvas; B = task buckets, in `model`) and write the ID in a comment in the test.
 
 | # | Law | Test |
 |---|---|---|
@@ -46,6 +46,10 @@ A law is a rule that must hold for every input, checked by a fuzz target. Give e
 | S3 | Loading any bytes never panics; an unreadable file is reported and left untouched; save then load gives the same data | `FuzzLoad` |
 | S4 | An assignment with no due date stays undated | `FuzzNormalize`, `TestNormalizeKeepsUndatedAssignment` |
 | S5 | Loading any `config.json` bytes never panics; a file that can't be used (bad JSON, or a token that won't decrypt) is reported as `UnreadableConfigError` and left untouched; save then load gives the same config | `FuzzLoadCanvasConfig`, `TestLoadCanvasConfigDifferentKeyUS37` |
+| S6 | A task with no due date stays undated | `FuzzNormalize`, `TestNormalizeKeepsUndatedTaskUS38` |
+| B1 | Every task is in exactly one bucket: `model.Bucket` returns Now, Later, Brain Dump or Archive | `FuzzBucket` |
+| B2 | `Bucket` never panics and gives the same answer for the same task and instant, whatever location the time carries | `FuzzBucket` |
+| B3 | A task snoozed until a day after today is never in Now | `FuzzBucket`, `TestBucketRulesUS38` |
 | C1 | Reading a `Link` header never panics, and the next URL comes from inside it | `FuzzNextLink` |
 | C2 | Merging keeps Canvas's course list and order, and each course keeps the user's room, meetings and notes | `FuzzMergeCourses` |
 
