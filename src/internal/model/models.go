@@ -97,6 +97,14 @@ type Task struct {
 	StartsAt    *time.Time `json:"starts_at,omitempty"`
 	DueAt       *time.Time `json:"due_at,omitempty"`
 	Description string     `json:"description,omitempty"`
+
+	// Cadence is "daily", "weekly" or empty for a one-off task. LastDone is
+	// when a daily or weekly task was last marked done, and SnoozeUntil
+	// hides a task from Now until that day. All three are optional; see
+	// Bucket in bucket.go.
+	Cadence     string     `json:"cadence,omitempty"`
+	LastDone    *time.Time `json:"last_done,omitempty"`
+	SnoozeUntil *time.Time `json:"snooze_until,omitempty"`
 }
 
 // Note data: free-form text written in the notes page. The first line

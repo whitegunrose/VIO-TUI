@@ -340,3 +340,38 @@ func TestNormalizeKeepsUndatedAssignment(t *testing.T) {
 		t.Error("an undated assignment was reported as a change")
 	}
 }
+
+// US-38: an undated task belongs in Brain Dump, so normalizing must keep it
+// undated (it used to copy in a sample due date). Law S6.
+func TestNormalizeKeepsUndatedTaskUS38(t *testing.T) {
+	in := validData()
+	in.Tasks = []model.Task{{ID: "t1", Title: "someday", Status: "in_progress"}}
+	out, changed := normalizeAppData(in)
+	if out.Tasks[0].DueAt != nil || out.Tasks[0].StartsAt != nil {
+		t.Fatalf("undated task got dates: due %v, start %v", out.Tasks[0].DueAt, out.Tasks[0].StartsAt)
+	}
+	if changed {
+		t.Error("an undated task was reported as a change")
+	}
+	if got := model.Bucket(out.Tasks[0], time.Now()); got != model.BucketBrainDump {
+		t.Errorf("Bucket = %q, want %q", got, model.BucketBrainDump)
+	}
+}
+
+// US-38: the new optional task fields survive normalizing unchanged.
+func TestNormalizeKeepsTaskCadenceFieldsUS38(t *testing.T) {
+	done := time.Date(2026, 12, 14, 9, 0, 0, 0, time.Local)
+	snooze := done.AddDate(0, 0, 1)
+	in := validData()
+	in.Tasks[0].Cadence = model.CadenceDaily
+	in.Tasks[0].LastDone = &done
+	in.Tasks[0].SnoozeUntil = &snooze
+	out, changed := normalizeAppData(in)
+	if changed {
+		t.Error("cadence fields were reported as a change")
+	}
+	got := out.Tasks[0]
+	if got.Cadence != model.CadenceDaily || !got.LastDone.Equal(done) || !got.SnoozeUntil.Equal(snooze) {
+		t.Fatalf("fields changed: %+v", got)
+	}
+}

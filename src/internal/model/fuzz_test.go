@@ -113,3 +113,59 @@ func dayIndex(d string) int {
 	}
 	return -1
 }
+
+// Law B1: every task is in exactly one bucket: Bucket always returns one
+// of Now, Later, Brain Dump or Archive.
+// Law B2: Bucket never panics and gives the same answer for the same task
+// and instant, whatever location the time value carries.
+// Law B3: a task snoozed until a day after today is never in Now.
+func FuzzBucket(f *testing.F) {
+	const day = int64(24 * 60 * 60)
+	f.Add(int64(1797462000), uint8(0), uint8(0), int64(-1), int64(-1), int64(-1)) // undated
+	f.Add(int64(1797462000), uint8(1), uint8(0), day, int64(-1), int64(-1))       // done one-off
+	f.Add(int64(1797462000), uint8(0), uint8(1), int64(-1), int64(0), day)        // daily, snoozed
+	f.Add(int64(1805102400), uint8(2), uint8(2), int64(-1), 3*day, int64(-1))     // weekly, DST day
+	f.Add(int64(1805102400), uint8(0), uint8(0), 7*day, int64(-1), 2*day/3)       // one-off near the window
+	f.Fuzz(func(t *testing.T, nowSec int64, status, cadence uint8, dueIn, doneAgo, snoozeIn int64) {
+		// Keep times within a few centuries so time arithmetic stays exact.
+		const span = int64(1) << 33
+		nowSec %= span
+		now := time.Unix(nowSec, 0)
+		rel := func(off int64) *time.Time {
+			if off < 0 && off != -1 {
+				off = -(-off % span)
+			}
+			if off == -1 {
+				return nil
+			}
+			v := now.Add(time.Duration(off%span) * time.Second)
+			return &v
+		}
+		task := Task{
+			Status:      []string{"in_progress", "complete", "overdue", "Complete", ""}[int(status)%5],
+			Cadence:     []string{"", CadenceDaily, CadenceWeekly, "one-off", "Weekly"}[int(cadence)%5],
+			DueAt:       rel(dueIn),
+			LastDone:    rel(-doneAgo),
+			SnoozeUntil: rel(snoozeIn),
+		}
+
+		got := Bucket(task, now)
+		// Law B1
+		switch got {
+		case BucketNow, BucketLater, BucketBrainDump, BucketArchive:
+		default:
+			t.Fatalf("Bucket(%+v, %v) = %q, not a bucket", task, now, got)
+		}
+		// Law B2
+		if again := Bucket(task, now); again != got {
+			t.Fatalf("Bucket gave %q then %q for the same task and time", got, again)
+		}
+		if utc := Bucket(task, now.UTC()); utc != got {
+			t.Fatalf("Bucket gave %q for local time but %q for the same instant in UTC", got, utc)
+		}
+		// Law B3
+		if task.SnoozeUntil != nil && localDayStart(*task.SnoozeUntil).After(localDayStart(now)) && got == BucketNow {
+			t.Fatalf("task snoozed until %v is in Now at %v", task.SnoozeUntil, now)
+		}
+	})
+}

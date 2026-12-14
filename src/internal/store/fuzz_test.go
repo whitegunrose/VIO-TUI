@@ -35,6 +35,7 @@ func fuzzSeeds(f *testing.F) {
 		`{"Courses":[{}],"Assignments":[{},{}],"tAsks":[]}`,
 		// regression, found by fuzzing: an already-overdue task reported a change on every pass
 		`{"tasks": [{"id": "t", "title": "late", "status": "overdue", "due_at": "2020-01-01T00:00:00Z"}]}`,
+		`{"tasks": [{"id": "b", "title": "someday"}, {"id": "d", "title": "gym", "cadence": "daily", "last_done": "2026-03-08T09:00:00-07:00", "snooze_until": "2026-03-09T00:00:00-07:00"}]}`,
 	} {
 		f.Add([]byte(s))
 	}
@@ -44,6 +45,8 @@ func fuzzSeeds(f *testing.F) {
 // nothing and reports no change, so a clean file is never rewritten on load.
 // Law S4: an assignment with no due date stays undated, and one with a due
 // date keeps it.
+// Law S6: a task with no due date stays undated, and one with a due date
+// keeps it, so undated tasks land in Brain Dump (US-38).
 // Law S2: after normalizing, IDs are unique within courses, assignments,
 // tasks and notes, and every course reference points at a real course.
 func FuzzNormalize(f *testing.F) {
@@ -58,6 +61,14 @@ func FuzzNormalize(f *testing.F) {
 			for i := range in.Assignments {
 				if (in.Assignments[i].DueAt == nil) != (once.Assignments[i].DueAt == nil) {
 					t.Fatalf("assignment %d: due date presence changed (undated assignments must stay undated)", i)
+				}
+			}
+		}
+		if len(in.Tasks) == len(once.Tasks) {
+			for i := range in.Tasks {
+				// Law S6
+				if (in.Tasks[i].DueAt == nil) != (once.Tasks[i].DueAt == nil) {
+					t.Fatalf("task %d: due date presence changed (undated tasks must stay undated)", i)
 				}
 			}
 		}
