@@ -16,7 +16,7 @@ VIO-TUI is a keyboard-driven terminal app (Go + [tview](https://github.com/rivo/
 
 ## Commands
 
-The Go module (`module VIO`, Go 1.24.5) lives in `src/`, not the repo root. Run all Go commands from there.
+The Go module (`module VIO`, Go 1.26; `go.mod` pins the toolchain CI uses) lives in `src/`, not the repo root. Run all Go commands from there.
 
 ```sh
 cd src
@@ -49,6 +49,7 @@ Full guide and the list of laws: [docs/testing.md](docs/testing.md).
 The full log with dates and reasons is in [docs/decisions.md](docs/decisions.md). The ones that most often affect code:
 
 - **Undated Canvas assignments stay undated.** Never fill in a placeholder due date. They list last under Upcoming as "no due date yet". (Law S4.)
+- **Undated tasks stay undated** (US-38). Normalize never gives a task a sample due date; undated tasks land in Brain Dump. (Law S6.)
 - **Task priority is optional per task** (US-22). A task with no priority is valid and must sort predictably.
 - **Canvas sync** replaces the Canvas assignment list but keeps manual assignments (`Assignment.Manual`), the user's course fields (location, meetings, notes), and the live task and note lists.
 - **Homebrew / release packaging is deferred as US-34.** Don't add GoReleaser, a tap, or release workflows unless a spec for US-34 says so.

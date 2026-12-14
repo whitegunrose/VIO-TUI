@@ -42,9 +42,9 @@ jobs:
       TZ: America/Los_Angeles # a zone with daylight saving, so DST bugs can show up
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: src/go.mod
           cache-dependency-path: src/go.sum
@@ -56,7 +56,34 @@ jobs:
 
       - name: Keep the failing input
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: failing-input-${{ strategy.job-index }}
           path: src/internal/*/testdata/fuzz/
+
+  # Opens an issue when any fuzz target fails, so a scheduled failure isn't
+  # missed. One open issue at a time: later failures add a comment to it.
+  report:
+    name: report failure
+    needs: fuzz
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Open or update the fuzz failure issue
+        run: |
+          title="Fuzz run failed"
+          body="The fuzz workflow failed on $(date -u +%Y-%m-%d): $RUN_URL
+
+          Download the failing-input artifact from the run, add the input to the target's f.Add seeds, then fix the code (see docs/testing.md)."
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

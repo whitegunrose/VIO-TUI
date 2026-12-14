@@ -71,5 +71,5 @@ Laws still without a fuzz test:
 
 ## CI
 
-- `.github/workflows/ci.yml` (every push and PR): `gofmt -l`, `go vet`, `go build`, `go test` on Linux, macOS and Windows; `go test -race` on Linux.
-- `.github/workflows/fuzz.yml` (Mondays 09:17 UTC, and on demand): each fuzz target for 60s in `America/Los_Angeles`; a failing input is uploaded as an artifact.
+- `.github/workflows/ci.yml` (every push and PR): `gofmt -l`, `go vet`, `go build`, `go test` on Linux and Windows for every push and PR, plus macOS on pushes to `main`; `go test -race` on Linux.
+- `.github/workflows/fuzz.yml` (Mondays 09:17 UTC, and on demand): each fuzz target for 60s in `America/Los_Angeles`; a failing input is uploaded as an artifact, and a "Fuzz run failed" issue is opened (or commented on, if one is already open).
