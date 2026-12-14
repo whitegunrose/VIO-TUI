@@ -1,0 +1,22 @@
+# Weekly update PRs for Go modules and GitHub Actions, one grouped PR each.
+# Merge them like any other PR once CI is green; a PR that adds a new module
+# to src/go.mod needs the same review as any new dependency.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /src
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      go-modules:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -13,6 +13,11 @@ Affects: <packages, laws, files>
 
 ---
 
+## 2026-12-14 · (health) · Weekly vulnerability check and Dependabot
+Decision: The weekly Fuzz workflow also runs `govulncheck ./...`; if VIO's code reaches a known vulnerability, the run opens a "Vulnerability check failed" issue (or comments on the open one), alongside the existing "Fuzz run failed" issue. Dependabot opens one grouped PR a week for Go modules (`/src`) and one for GitHub Actions. A Dependabot PR that adds a new module to `go.mod` still needs my OK, like any new dependency.
+Why: Keeps dependencies and the toolchain from falling behind again (Go 1.24 had gone out of support unnoticed), and surfaces security fixes without a manual check.
+Affects: `.github/workflows/fuzz.yml`, `.github/dependabot.yml`, `docs/testing.md`
+
 ## 2026-12-14 · (health) · Go 1.26, macOS CI on main only, fuzz failures open an issue
 Decision: The module targets Go 1.26, with `toolchain go1.26.12` in `go.mod` so CI and local builds use a patched release; dependencies updated (tcell v2.13.10, tview v0.42.0, x/sys, x/term, x/text; adds the indirect `clipperhouse/uax29/v2` that go-runewidth now needs). CI runs Linux and Windows on every push and PR, and adds macOS only on pushes to `main` (and manual runs of `main`). The weekly fuzz workflow opens a "Fuzz run failed" issue when a target fails, or comments on the open one. GitHub Actions moved to checkout v7, setup-go v7 and upload-artifact v7 (Node 24).
 Why: Go 1.24 no longer gets security fixes. macOS runners were often never assigned, which marked runs red with no test failing. The Nov 30 fuzz failure went unnoticed for two weeks. Node 20 actions are deprecated.
