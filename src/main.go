@@ -6,6 +6,7 @@ import (
 	"VIO/internal/theme"
 	"VIO/internal/views/settings"
 	"VIO/internal/widgets"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -20,8 +21,14 @@ func main() {
 	// Load local JSON data (offers to restore data.json.bak if it's unreadable)
 	data := loadOrRecover()
 
+	// An unreadable config.json (bad JSON, or a token saved under another
+	// user or host name) isn't fatal: start without Canvas, keep the domain
+	// and poll minutes, and ask the user to enter the token again. The file
+	// is only rewritten when they save new settings.
 	canvasCfg, cfgExists, err := store.LoadCanvasConfig()
-	if err != nil {
+	var unreadable *store.UnreadableConfigError
+	needsReconnect := errors.As(err, &unreadable)
+	if err != nil && !needsReconnect {
 		panic(err)
 	}
 	if canvasCfg.PollMinutes <= 0 {
@@ -34,6 +41,9 @@ func main() {
 	// Grab dashboard widgets
 	mainWidgets, flex, syncStatus := widgets.BuildMainWidgets(data)
 	syncStatus.SetConfigured(canvasCfg.HasCredentials())
+	if needsReconnect {
+		syncStatus.NeedsReconnect()
+	}
 
 	// Keep "synced 3m ago" and the Today panel current while VIO stays open
 	go func() {
@@ -47,6 +57,13 @@ func main() {
 
 	var mu sync.Mutex
 	lastSyncStatus := "Canvas sync is optional. Press [white::b]c[::-] from the dashboard to configure it."
+	if needsReconnect {
+		if unreadable.TokenOnly {
+			lastSyncStatus = "[yellow]Your saved Canvas API key can't be read on this computer[-] (the user or host name may have changed).\nEnter your API key again and press Save to reconnect."
+		} else {
+			lastSyncStatus = "[yellow]Your Canvas settings file can't be read.[-]\nEnter your Canvas domain and API key again and press Save to reconnect."
+		}
+	}
 	var stopPolling chan struct{}
 
 	refreshDashboard := func() {
@@ -188,7 +205,11 @@ func main() {
 		app.SetRoot(modal, true)
 	} else {
 		showDashboard()
-		startPolling()
+		// With an unreadable token there's nothing to poll with, and starting
+		// would replace the "needs reconnecting" status
+		if !needsReconnect {
+			startPolling()
+		}
 	}
 
 	// Start program (the root was set above: the Canvas prompt on first run, else the dashboard)

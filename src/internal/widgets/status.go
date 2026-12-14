@@ -11,12 +11,14 @@ import (
 )
 
 // SyncStatus is the one-line Canvas sync indicator in the dashboard header:
-// "not set up", "syncing…", "synced 3m ago", "offline" or "sync failed".
+// "not set up", "needs reconnecting", "syncing…", "synced 3m ago", "offline"
+// or "sync failed".
 // Call its methods on the UI goroutine (inside app.QueueUpdateDraw when
 // coming from a background goroutine).
 type SyncStatus struct {
 	view       *tview.TextView
 	configured bool
+	reconnect  bool
 	syncing    bool
 	lastOK     time.Time
 	lastErr    error
@@ -32,13 +34,25 @@ func newSyncStatus() *SyncStatus {
 	return s
 }
 
-// SetConfigured records whether Canvas credentials are saved.
+// SetConfigured records whether Canvas credentials are saved. It clears the
+// "needs reconnecting" state, since it's called after settings are saved.
 func (s *SyncStatus) SetConfigured(ok bool) {
 	s.configured = ok
+	s.reconnect = false
 	if !ok {
 		s.syncing = false
 		s.lastErr = nil
 	}
+	s.Refresh()
+}
+
+// NeedsReconnect marks Canvas as set up but unusable because the saved token
+// couldn't be read (US-37). It lasts until SetConfigured is called.
+func (s *SyncStatus) NeedsReconnect() {
+	s.configured = false
+	s.reconnect = true
+	s.syncing = false
+	s.lastErr = nil
 	s.Refresh()
 }
 
@@ -67,6 +81,8 @@ func (s *SyncStatus) Refresh() {
 func (s *SyncStatus) Render(now time.Time) string {
 	label := theme.TagMuted + "Canvas " + theme.TagReset
 	switch {
+	case s.reconnect:
+		return label + theme.TagYellow + "● needs reconnecting" + theme.TagReset + theme.TagMuted + " · c to reconnect" + theme.TagReset
 	case !s.configured:
 		return label + theme.TagMuted + "○ not set up · c to connect" + theme.TagReset
 	case s.syncing:

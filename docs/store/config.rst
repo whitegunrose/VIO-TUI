@@ -81,15 +81,29 @@ Returns:
     Whether a config file existed
 
 ``error``
-    Any read, decode, or decrypt error
+    A read error, or an ``*UnreadableConfigError`` when the file exists but can't be used
 
 How it works:
 
 1. Finds the config file path
 2. If no file exists, returns an empty config and ``false``
-3. Reads and decodes the JSON config
-4. Decrypts the token
-5. Applies a default poll interval if needed
+3. Reads and decodes the JSON config (bad JSON gives ``UnreadableConfigError``)
+4. Applies a default poll interval if needed
+5. Decrypts the token (a token that won't decrypt gives ``UnreadableConfigError`` with ``TokenOnly`` set, and the config still holds the domain and poll minutes)
+
+It never writes the file, so an unreadable config stays as it was until the user saves new settings.
+
+UnreadableConfigError
+~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: go
+
+   type UnreadableConfigError struct {
+       TokenOnly bool
+       Err       error
+   }
+
+Returned by ``LoadCanvasConfig`` when ``config.json`` exists but can't be used: its JSON can't be decoded, or its token can't be decrypted with this computer's key (for example after the host name changed). ``main.go`` checks for it with ``errors.As``: VIO starts without Canvas, the sync status shows "needs reconnecting", and ``c`` opens Canvas settings to enter the token again. ``IsUnreadableConfig(err)`` is a shorthand for the same check. Its message never contains the token or the ciphertext.
 
 SaveCanvasConfig
 ~~~~~~~~~~~~~~~~
@@ -132,13 +146,13 @@ encryptString
 
 .. code-block:: go
 
-   func encryptString(plain string) (string, error)
+   func encryptString(plain string, secret func() ([]byte, error)) (string, error)
 
 Encrypts a string using AES-GCM and returns it as base64 text.
 
 How it works:
 
-1. Gets the local machine secret
+1. Gets the key from ``secret`` (``machineSecret`` in the app; tests pass their own)
 2. Creates an AES cipher
 3. Wraps it in GCM mode
 4. Generates a random nonce
@@ -149,8 +163,8 @@ decryptString
 
 .. code-block:: go
 
-   func decryptString(enc string) (string, error)
+   func decryptString(enc string, secret func() ([]byte, error)) (string, error)
 
 Decrypts a base64 encoded AES-GCM string.
 
-If the encrypted value is empty, it returns an empty string. Otherwise it decodes the base64 data, separates the nonce from the ciphertext, and opens the encrypted token.
+If the encrypted value is empty, it returns an empty string. Otherwise it decodes the base64 data, separates the nonce from the ciphertext, and opens the encrypted token. Its errors never include the token or the ciphertext; a token saved under another key reports "saved with a different key".
