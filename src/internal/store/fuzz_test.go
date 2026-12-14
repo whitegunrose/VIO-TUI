@@ -35,6 +35,9 @@ func fuzzSeeds(f *testing.F) {
 		`{"Courses":[{}],"Assignments":[{},{}],"tAsks":[]}`,
 		// regression, found by fuzzing: an already-overdue task reported a change on every pass
 		`{"tasks": [{"id": "t", "title": "late", "status": "overdue", "due_at": "2020-01-01T00:00:00Z"}]}`,
+		// regression, found by fuzzing (weekly run 2026-11-30): a task due in the
+		// first hour of year 0 got a start time in year -1, which can't be saved
+		`{"tasks": [{"id": "t", "title": "x", "status": "in_progress", "due_at": "0000-01-01T00:30:00+01:00"}]}`,
 		`{"tasks": [{"id": "b", "title": "someday"}, {"id": "d", "title": "gym", "cadence": "daily", "last_done": "2026-03-08T09:00:00-07:00", "snooze_until": "2026-03-09T00:00:00-07:00"}]}`,
 	} {
 		f.Add([]byte(s))
