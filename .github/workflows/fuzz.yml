@@ -1,7 +1,8 @@
 name: Fuzz
 
 # Fuzzing searches for new failing inputs, so it runs on a schedule and on
-# demand rather than on every push. The seed inputs already run in CI as
+# demand rather than on every push. The same weekly run checks for known
+# vulnerabilities with govulncheck. The seed inputs already run in CI as
 # part of `go test ./...`.
 on:
   schedule:
@@ -61,11 +62,31 @@ jobs:
           name: failing-input-${{ strategy.job-index }}
           path: src/internal/*/testdata/fuzz/
 
-  # Opens an issue when any fuzz target fails, so a scheduled failure isn't
-  # missed. One open issue at a time: later failures add a comment to it.
+  # Checks the module and its dependencies against the Go vulnerability
+  # database. Fails only when VIO's code calls a vulnerable function.
+  vulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # Opens an issue when a fuzz target or the vulnerability check fails, so a
+  # scheduled failure isn't missed. One open issue per kind of failure: later
+  # failures add a comment to it.
   report:
     name: report failure
-    needs: fuzz
+    needs: [fuzz, vulncheck]
     if: failure()
     runs-on: ubuntu-latest
     permissions:
@@ -74,16 +95,29 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      FUZZ_RESULT: ${{ needs.fuzz.result }}
+      VULN_RESULT: ${{ needs.vulncheck.result }}
     steps:
-      - name: Open or update the fuzz failure issue
+      - name: Open or update the failure issues
         run: |
-          title="Fuzz run failed"
-          body="The fuzz workflow failed on $(date -u +%Y-%m-%d): $RUN_URL
+          report() {
+            title="$1"
+            body="$2"
+            existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+            if [ -n "$existing" ]; then
+              gh issue comment "$existing" --body "$body"
+            else
+              gh issue create --title "$title" --body "$body"
+            fi
+          }
+          today=$(date -u +%Y-%m-%d)
+          if [ "$FUZZ_RESULT" = "failure" ]; then
+            report "Fuzz run failed" "A fuzz target failed on $today: $RUN_URL
 
           Download the failing-input artifact from the run, add the input to the target's f.Add seeds, then fix the code (see docs/testing.md)."
-          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
-          if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
-          else
-            gh issue create --title "$title" --body "$body"
+          fi
+          if [ "$VULN_RESULT" = "failure" ]; then
+            report "Vulnerability check failed" "govulncheck found a vulnerability that VIO's code reaches, on $today: $RUN_URL
+
+          The govulncheck step's log names the module, the fixed version and the call path. Update the module in src/go.mod, or the toolchain line if the finding is in the standard library."
           fi
