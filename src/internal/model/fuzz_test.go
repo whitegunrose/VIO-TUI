@@ -167,5 +167,42 @@ func FuzzBucket(f *testing.F) {
 		if task.SnoozeUntil != nil && localDayStart(*task.SnoozeUntil).After(localDayStart(now)) && got == BucketNow {
 			t.Fatalf("task snoozed until %v is in Now at %v", task.SnoozeUntil, now)
 		}
+
+		// Law B4: a daily task checked off now is not in Now for the rest of
+		// today, and is back in Now all of tomorrow, also across DST changes.
+		daily := Task{Cadence: CadenceDaily}
+		CheckOff(&daily, now)
+		tomorrow := tomorrowStart(now)
+		endOfTomorrow := tomorrowStart(tomorrow).Add(-time.Minute)
+		for _, at := range []time.Time{now, tomorrow.Add(-time.Minute)} {
+			if at.Before(now) {
+				continue // checked off in the last minute of the day
+			}
+			if b := Bucket(daily, at); b == BucketNow {
+				t.Fatalf("daily task checked off at %v is in Now at %v, the same day", now, at)
+			}
+		}
+		for _, at := range []time.Time{tomorrow, endOfTomorrow} {
+			if b := Bucket(daily, at); b != BucketNow {
+				t.Fatalf("daily task checked off at %v is %q at %v, want now", now, b, at)
+			}
+		}
+
+		// Law B5: a weekly task checked off now stays out of Now until the
+		// Monday after, and is back in Now from that Monday's start.
+		weekly := Task{Cadence: CadenceWeekly}
+		CheckOff(&weekly, now)
+		nextMonday := weekStart(localDayStart(now)).AddDate(0, 0, 7)
+		for _, at := range []time.Time{now, nextMonday.Add(-time.Minute)} {
+			if b := Bucket(weekly, at); b == BucketNow {
+				t.Fatalf("weekly task checked off at %v is in Now at %v, before the next Monday", now, at)
+			}
+		}
+		if nextMonday.Weekday() != time.Monday {
+			t.Fatalf("week reset day for %v is a %v", now, nextMonday.Weekday())
+		}
+		if b := Bucket(weekly, nextMonday); b != BucketNow {
+			t.Fatalf("weekly task checked off at %v is %q on Monday %v, want now", now, b, nextMonday)
+		}
 	})
 }

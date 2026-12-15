@@ -53,6 +53,19 @@ var (
 	monthDayRe = regexp.MustCompile(`^([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?$`)
 )
 
+// ParseOptional is Parse for a field that may be left empty: blank text
+// gives nil (no date) and no error (US-39).
+func ParseOptional(text string, now time.Time) (*time.Time, error) {
+	if strings.TrimSpace(text) == "" {
+		return nil, nil
+	}
+	t, err := Parse(text, now)
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
 // Parse reads text relative to now, in now's location. A day with no time
 // means the end of that day (11:59 PM). A time with no day means the next
 // time that clock time comes around (today, or tomorrow if it has passed).

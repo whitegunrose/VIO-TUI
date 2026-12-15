@@ -195,14 +195,7 @@ func buildTasksSummary(data *model.AppData) string {
 }
 
 func dashboardTaskStatus(task model.Task) string {
-	status := strings.ToLower(strings.TrimSpace(task.Status))
-	if status == "complete" {
-		return "complete"
-	}
-	if task.DueAt != nil && task.DueAt.Before(time.Now()) {
-		return "overdue"
-	}
-	return "in_progress"
+	return model.TaskStatus(task, time.Now())
 }
 
 // buildScheduleSummary lists today's classes, assignments and tasks in

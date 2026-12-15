@@ -87,3 +87,23 @@ func TestRelative(t *testing.T) {
 		}
 	}
 }
+
+// US-39: an empty due field means no due date; anything else parses as
+// before, errors included.
+func TestParseOptionalUS39(t *testing.T) {
+	now := time.Date(2026, 12, 16, 15, 0, 0, 0, time.Local)
+	for _, blank := range []string{"", "   ", "\t\n"} {
+		got, err := ParseOptional(blank, now)
+		if got != nil || err != nil {
+			t.Errorf("ParseOptional(%q) = %v, %v; want nil, nil", blank, got, err)
+		}
+	}
+	got, err := ParseOptional("tomorrow 9am", now)
+	want, _ := Parse("tomorrow 9am", now)
+	if err != nil || got == nil || !got.Equal(want) {
+		t.Errorf("ParseOptional(tomorrow 9am) = %v, %v; want %v", got, err, want)
+	}
+	if got, err := ParseOptional("not a date at all", now); got != nil || err == nil {
+		t.Errorf("ParseOptional(garbage) = %v, %v; want an error", got, err)
+	}
+}

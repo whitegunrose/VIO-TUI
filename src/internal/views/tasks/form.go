@@ -37,10 +37,21 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 		statusIndex = 1
 	}
 
+	// Repeats: one-off, daily or weekly (US-39)
+	repeatValues := []string{"", model.CadenceDaily, model.CadenceWeekly}
+	repeatIndex := 0
+	switch model.NormalizeCadence(task.Cadence) {
+	case model.CadenceDaily:
+		repeatIndex = 1
+	case model.CadenceWeekly:
+		repeatIndex = 2
+	}
+
 	titleField := tview.NewInputField().SetLabel("Title").SetText(task.Title).SetFieldWidth(40)
 	courseField := tview.NewDropDown().SetLabel("Course").SetOptions(courseLabels, nil).SetCurrentOption(courseIndex)
 	dueField := tview.NewInputField().SetLabel("Due").SetText(dueText).SetFieldWidth(30).
 		SetPlaceholder("fri 5pm, tomorrow, +3d")
+	repeatField := tview.NewDropDown().SetLabel("Repeats").SetOptions([]string{"One-off", "Daily", "Weekly"}, nil).SetCurrentOption(repeatIndex)
 	statusField := tview.NewDropDown().SetLabel("Status").SetOptions([]string{"In progress", "Complete"}, nil).SetCurrentOption(statusIndex)
 	descriptionField := tview.NewTextArea().SetLabel("Description").SetText(task.Description, false).SetSize(4, 40)
 
@@ -62,6 +73,7 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 		AddFormItem(titleField).
 		AddFormItem(courseField).
 		AddFormItem(dueField).
+		AddFormItem(repeatField).
 		AddFormItem(statusField).
 		AddFormItem(descriptionField)
 
@@ -72,7 +84,8 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 			return
 		}
 
-		due, err := dates.Parse(dueField.GetText(), time.Now())
+		// An empty Due field means no due date (US-39)
+		due, err := dates.ParseOptional(dueField.GetText(), time.Now())
 		if err != nil {
 			errorText.SetText(theme.TagRed + tview.Escape(err.Error()) + theme.TagReset)
 			return
@@ -80,9 +93,10 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 
 		course, _ := courseField.GetCurrentOption()
 		status, _ := statusField.GetCurrentOption()
+		repeat, _ := repeatField.GetCurrentOption()
 
 		// Let the store recompute the start time when the due date moves
-		if task.DueAt == nil || !task.DueAt.Equal(due) {
+		if !sameTime(task.DueAt, due) {
 			task.StartsAt = nil
 		}
 		if task.ID == "" {
@@ -91,8 +105,13 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 
 		task.Title = name
 		task.CourseID = courseIDs[course]
-		task.DueAt = &due
+		task.DueAt = due
+		task.Cadence = repeatValues[repeat]
 		task.Status = statusValues[status]
+		// A daily or weekly task resets itself instead of completing
+		if model.IsRecurring(task) {
+			task.Status = model.TaskInProgress
+		}
 		task.Description = strings.TrimSpace(descriptionField.GetText())
 
 		onSave(task)
@@ -102,13 +121,21 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 
 	theme.FramePanel(form.Box, strings.Trim(title, "[] "), true)
 
-	return CenterForm(form, 18, preview, errorText)
+	return CenterForm(form, 20, preview, errorText)
+}
+
+// sameTime reports whether two optional times are both unset or equal.
+func sameTime(a, b *time.Time) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
 }
 
 // DuePreview renders the "reads as" line under a due-date field.
 func DuePreview(text string, now time.Time) string {
 	if strings.TrimSpace(text) == "" {
-		return theme.TagMuted + "e.g. " + dates.Hint + theme.TagReset
+		return theme.TagMuted + "No due date. e.g. " + dates.Hint + theme.TagReset
 	}
 	t, err := dates.Parse(text, now)
 	if err != nil {

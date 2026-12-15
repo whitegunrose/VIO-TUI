@@ -47,9 +47,12 @@ A law is a rule that must hold for every input, checked by a fuzz target. Give e
 | S4 | An assignment with no due date stays undated | `FuzzNormalize`, `TestNormalizeKeepsUndatedAssignment` |
 | S5 | Loading any `config.json` bytes never panics; a file that can't be used (bad JSON, or a token that won't decrypt) is reported as `UnreadableConfigError` and left untouched; save then load gives the same config | `FuzzLoadCanvasConfig`, `TestLoadCanvasConfigDifferentKeyUS37` |
 | S6 | A task with no due date stays undated | `FuzzNormalize`, `TestNormalizeKeepsUndatedTaskUS38` |
+| S7 | After normalizing, a task's cadence is daily, weekly or empty, a daily or weekly task is in progress (never overdue or complete), and a done or snooze time is one JSON can save | `FuzzNormalize`, `TestNormalizeCadenceUS39`, `TestNormalizeDropsUnsavableRepeatTimesUS39` |
 | B1 | Every task is in exactly one bucket: `model.Bucket` returns Now, Later, Brain Dump or Archive | `FuzzBucket` |
 | B2 | `Bucket` never panics and gives the same answer for the same task and instant, whatever location the time carries | `FuzzBucket` |
 | B3 | A task snoozed until a day after today is never in Now | `FuzzBucket`, `TestBucketRulesUS38` |
+| B4 | A daily task checked off is not in Now for the rest of that day, and is in Now all of the next day, including DST change days | `FuzzBucket`, `TestRepeatOnDSTChangeDaysUS39` |
+| B5 | A weekly task checked off stays out of Now until the Monday after, and is in Now from that Monday's midnight | `FuzzBucket`, `TestRepeatOnDSTChangeDaysUS39` |
 | C1 | Reading a `Link` header never panics, and the next URL comes from inside it | `FuzzNextLink` |
 | C2 | Merging keeps Canvas's course list and order, and each course keeps the user's room, meetings and notes | `FuzzMergeCourses` |
 

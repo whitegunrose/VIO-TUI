@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 )
 
 // Fuzz tests check laws: rules that must hold for every input. See
@@ -39,6 +40,9 @@ func fuzzSeeds(f *testing.F) {
 		// first hour of year 0 got a start time in year -1, which can't be saved
 		`{"tasks": [{"id": "t", "title": "x", "status": "in_progress", "due_at": "0000-01-01T00:30:00+01:00"}]}`,
 		`{"tasks": [{"id": "b", "title": "someday"}, {"id": "d", "title": "gym", "cadence": "daily", "last_done": "2026-03-08T09:00:00-07:00", "snooze_until": "2026-03-09T00:00:00-07:00"}]}`,
+		// US-39: cadence spelled oddly, a recurring task marked done and overdue,
+		// and done / snooze times JSON can't save
+		`{"tasks": [{"id": "a", "title": "run", "cadence": " Weekly ", "status": "complete"}, {"id": "b", "title": "read", "cadence": "monthly", "status": "overdue", "due_at": "2020-01-01T00:00:00Z"}, {"id": "c", "title": "walk", "cadence": "daily", "status": "overdue", "due_at": "2020-01-01T00:00:00Z", "last_done": "0000-01-01T00:30:00+01:00", "snooze_until": "0000-01-01T00:10:00+01:00"}]}`,
 	} {
 		f.Add([]byte(s))
 	}
@@ -50,6 +54,9 @@ func fuzzSeeds(f *testing.F) {
 // date keeps it.
 // Law S6: a task with no due date stays undated, and one with a due date
 // keeps it, so undated tasks land in Brain Dump (US-38).
+// Law S7: after normalizing, every task's cadence is daily, weekly or empty,
+// a daily or weekly task is in progress (never overdue or complete), and a
+// done or snooze time is one JSON can save (US-39).
 // Law S2: after normalizing, IDs are unique within courses, assignments,
 // tasks and notes, and every course reference points at a real course.
 func FuzzNormalize(f *testing.F) {
@@ -102,6 +109,20 @@ func FuzzNormalize(f *testing.F) {
 			}
 		}
 		for _, x := range once.Tasks {
+			// Law S7
+			switch x.Cadence {
+			case "", model.CadenceDaily, model.CadenceWeekly:
+			default:
+				t.Fatalf("task %q kept cadence %q after normalize", x.ID, x.Cadence)
+			}
+			if model.IsRecurring(x) && x.Status != model.TaskInProgress {
+				t.Fatalf("%s task %q has status %q, want %q", x.Cadence, x.ID, x.Status, model.TaskInProgress)
+			}
+			for _, tm := range []*time.Time{x.LastDone, x.SnoozeUntil} {
+				if tm != nil && (tm.Year() < 0 || tm.Year() > 9999) {
+					t.Fatalf("task %q kept a time JSON can't save: %v", x.ID, tm)
+				}
+			}
 			tasks = append(tasks, x.ID)
 			if x.CourseID != "" && !valid[x.CourseID] {
 				t.Fatalf("task %q points at missing course %q", x.ID, x.CourseID)

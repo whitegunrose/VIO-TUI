@@ -419,12 +419,31 @@ func normalizeAppData(data model.AppData) (model.AppData, bool) {
 			}
 		}
 
+		// Cadence is daily, weekly or empty (one-off); a done or snooze
+		// time JSON can't hold is dropped (US-39). Law S7.
+		if cadence := model.NormalizeCadence(task.Cadence); cadence != task.Cadence {
+			task.Cadence = cadence
+			changed = true
+		}
+		if task.LastDone != nil && !jsonYear(*task.LastDone) {
+			task.LastDone = nil
+			changed = true
+		}
+		if task.SnoozeUntil != nil && !jsonYear(*task.SnoozeUntil) {
+			task.SnoozeUntil = nil
+			changed = true
+		}
+
 		status := normalizeTaskStatus(task.Status)
+		// A daily or weekly task resets itself: never overdue or complete
+		if model.IsRecurring(task) {
+			status = model.TaskInProgress
+		}
 		if status != task.Status {
 			task.Status = status
 			changed = true
 		}
-		if task.Status == "in_progress" && task.DueAt != nil && task.DueAt.Before(now) {
+		if task.Status == "in_progress" && !model.IsRecurring(task) && task.DueAt != nil && task.DueAt.Before(now) {
 			task.Status = "overdue"
 			changed = true
 		}

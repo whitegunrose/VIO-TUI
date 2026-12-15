@@ -149,7 +149,7 @@ Common statuses:
 - ``overdue``
 - ``complete``
 
-``DueAt`` stores both date and time. A task can become overdue automatically after its due time passes. ``DueAt`` is optional: an undated task stays undated.
+``DueAt`` stores both date and time. A one-off task can become overdue automatically after its due time passes; a daily or weekly task never does. ``DueAt`` is optional: an undated task stays undated.
 
 ``Cadence`` is ``daily``, ``weekly`` or empty (a one-off task). ``LastDone`` is when a daily or weekly task was last done, and ``SnoozeUntil`` keeps a task out of Now until that day. All three are optional.
 
@@ -169,7 +169,23 @@ Returns where a task belongs at ``now``: ``BucketNow``, ``BucketLater``, ``Bucke
 5. A one-off task that is overdue or due within 7 days (by the end of the 7th day after today) goes to Now.
 6. Any other one-off task goes to Later.
 
-Laws B1 to B3 in ``docs/testing.md``.
+Laws B1 to B5 in ``docs/testing.md``.
+
+Repeating and snoozing (US-39)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: go
+
+   func CheckOff(t *Task, now time.Time)            // x
+   func UndoDone(t *Task, now time.Time) bool       // u
+   func ToggleSnooze(t *Task, now time.Time) bool   // z
+   func TaskStatus(t Task, now time.Time) string
+   func DoneThisPeriod(t Task, now time.Time) bool
+   func Snoozed(t Task, now time.Time) bool
+   func NormalizeCadence(cadence string) string
+   func IsRecurring(t Task) bool
+
+``CheckOff`` records ``now`` as a daily or weekly task's ``LastDone``, and toggles a one-off task between complete and not complete (reopened past its due date, it is overdue). ``UndoDone`` clears ``LastDone`` if the task was checked off this period (today, or this week from Monday) and reports whether it did. ``ToggleSnooze`` snoozes a task until tomorrow's local midnight, or un-snoozes one that is snoozed, and reports whether it is snoozed afterwards. ``TaskStatus`` is the status shown on screen (``TaskInProgress``, ``TaskOverdue`` or ``TaskComplete``); a daily or weekly task is always in progress. Pages call these and keep no task logic of their own.
 
 AppData
 ~~~~~~~
