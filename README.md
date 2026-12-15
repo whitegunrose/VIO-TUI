@@ -180,9 +180,13 @@ The dashboard shows five panels, each with a quick summary:
 | `p` / `n`       | *(Calendar)* Previous / next week or month     |
 | `Enter`         | Open the selected item's detail page           |
 | `+` / `e` / `-` | Add / edit / remove (tasks, manual assignments) |
-| `x`             | Mark a task done / not done                    |
+| `x`             | Mark a task done / not done; a daily or weekly task is checked off for today or this week |
+| `u`             | Undo a daily or weekly task's check-off        |
+| `z`             | Snooze a task until tomorrow / un-snooze it    |
 | `←` / `→`       | *(Day schedule)* Previous / next day           |
 | `s`             | *(Assignments)* Show / hide submitted          |
+
+A task's **Repeats** field makes it daily or weekly: it never completes, and comes back the next day (daily) or the next Monday (weekly) after you check it off. Its due date is optional.
 
 Due-date fields accept short forms like `fri 5pm`, `tomorrow`, `+3d`, `next tue noon` or `11/20`, and show how they'll be read as you type.
 
@@ -205,7 +209,7 @@ Sync pulls your **active** courses and their assignments:
 
 ### Editing your data
 
-Tasks, manual assignments, notes and class meeting times can all be edited in the app. To set your name and school, edit `data.json` (see [Where your data lives](#where-your-data-lives)) while VIO is closed. VIO cleans the file up on load — filling in missing fields, removing duplicate IDs, and marking past-due tasks as `overdue`. Valid task statuses are `in_progress`, `complete`, and `overdue`.
+Tasks, manual assignments, notes and class meeting times can all be edited in the app. To set your name and school, edit `data.json` (see [Where your data lives](#where-your-data-lives)) while VIO is closed. VIO cleans the file up on load — filling in missing fields, removing duplicate IDs, and marking past-due one-off tasks as `overdue` (daily and weekly tasks stay `in_progress`). Valid task statuses are `in_progress`, `complete`, and `overdue`.
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
@@ -216,9 +220,8 @@ Tasks, manual assignments, notes and class meeting times can all be edited in th
 - [x] Core TUI shell and navigation
 - [x] Daily task/time-block tracking
 - [x] Canvas integration to import classes and assignments
-- [ ] Persistent storage (save sessions across restarts)
+- [x] Persistent storage (save sessions across restarts)
 - [ ] Weekly and monthly summary views
-- [ ] Cross-platform binary releases (Linux, macOS, Windows)
 
 <!-- See the [open issues](https://github.com/whitegunrose/VIO-TUI/issues) for the full list of proposed features and known bugs. -->
 
