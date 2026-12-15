@@ -1,0 +1,76 @@
+name: macOS
+
+# The same checks as CI, on macOS, once a week and on demand. They run here
+# rather than on every push because macOS runners are often unavailable: a
+# job that waits about 15 minutes for one and never gets it fails, which used
+# to mark main red with no test failing.
+on:
+  schedule:
+    - cron: "47 9 * * 1" # Mondays, 09:47 UTC (after the 09:17 fuzz run)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (macos-latest)
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: src/go.mod
+          cache-dependency-path: src/go.sum
+
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go build
+        run: go build ./...
+
+      - name: go test
+        run: go test ./...
+
+  # Opens an issue when the macOS check fails, so a scheduled failure isn't
+  # missed. One open issue: later failures add a comment to it.
+  report:
+    name: report failure
+    needs: [test]
+    if: failure()
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - name: Open or update the failure issue
+        run: |
+          title="macOS check failed"
+          today=$(date -u +%Y-%m-%d)
+          body="The weekly macOS check failed on $today: $RUN_URL
+
+          If the log says no runner was assigned, nothing in VIO failed: re-run it with \`gh run rerun $RUN_ID --failed\`. Otherwise the failing step's log shows the test or check that broke on macOS."
+          existing=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

@@ -16,10 +16,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macOS runners are often unavailable, and a job that never starts
-        # marks the whole run as failed. Pull requests and branch pushes run
-        # Linux and Windows; macOS runs on pushes to main and on manual runs of main.
-        os: ${{ fromJSON((github.ref == 'refs/heads/main' && github.event_name != 'pull_request') && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest","windows-latest"]') }}
+        # macOS runs weekly in macos.yml instead: macOS runners are often
+        # unavailable, and a job that never gets one marked main red.
+        os: [ubuntu-latest, windows-latest]
     defaults:
       run:
         working-directory: src
