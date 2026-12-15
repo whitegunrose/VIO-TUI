@@ -2,6 +2,7 @@ package store
 
 import (
 	"VIO/internal/model"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -397,5 +398,63 @@ func TestLoadTaskDueAtStartOfYearZeroUS33(t *testing.T) {
 	}
 	if data.Tasks[0].DueAt == nil || data.Tasks[0].StartsAt != nil {
 		t.Fatalf("want the due date kept and no start time, got due %v start %v", data.Tasks[0].DueAt, data.Tasks[0].StartsAt)
+	}
+}
+
+// US-39: cadence is cleaned to daily, weekly or one-off, and a daily or
+// weekly task is never overdue or complete, even when its due date passed.
+func TestNormalizeCadenceUS39(t *testing.T) {
+	past := time.Date(2020, 1, 1, 9, 0, 0, 0, time.Local)
+	cases := []struct {
+		name                    string
+		in                      model.Task
+		wantCadence, wantStatus string
+	}{
+		{"weekly with spaces and capitals", model.Task{Cadence: " Weekly ", Status: "in_progress"}, model.CadenceWeekly, model.TaskInProgress},
+		{"daily marked complete", model.Task{Cadence: "daily", Status: "complete"}, model.CadenceDaily, model.TaskInProgress},
+		{"daily past its due date", model.Task{Cadence: "daily", Status: "in_progress", DueAt: &past}, model.CadenceDaily, model.TaskInProgress},
+		{"daily stored as overdue", model.Task{Cadence: "daily", Status: "overdue", DueAt: &past}, model.CadenceDaily, model.TaskInProgress},
+		{"unknown cadence is one-off", model.Task{Cadence: "monthly", Status: "in_progress", DueAt: &past}, "", model.TaskOverdue},
+		{"one-off spelled out", model.Task{Cadence: "one-off", Status: "complete"}, "", model.TaskComplete},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			in := validData()
+			c.in.ID, c.in.Title = "t1", "x"
+			in.Tasks = []model.Task{c.in}
+			out, _ := normalizeAppData(in)
+			got := out.Tasks[0]
+			if got.Cadence != c.wantCadence || got.Status != c.wantStatus {
+				t.Errorf("cadence %q status %q, want cadence %q status %q", got.Cadence, got.Status, c.wantCadence, c.wantStatus)
+			}
+			if again, changed := normalizeAppData(out); changed || again.Tasks[0] != out.Tasks[0] {
+				t.Error("second normalize changed the task")
+			}
+		})
+	}
+}
+
+// US-39: a done or snooze time JSON can't save is dropped, so the file
+// can always be written; a normal one is kept.
+func TestNormalizeDropsUnsavableRepeatTimesUS39(t *testing.T) {
+	bad := time.Date(-1, 12, 31, 23, 0, 0, 0, time.UTC)
+	good := time.Date(2026, 12, 15, 9, 0, 0, 0, time.Local)
+	in := validData()
+	in.Tasks = []model.Task{
+		{ID: "a", Title: "x", Status: "in_progress", Cadence: "daily", LastDone: &bad, SnoozeUntil: &bad},
+		{ID: "b", Title: "y", Status: "in_progress", Cadence: "daily", LastDone: &good, SnoozeUntil: &good},
+	}
+	out, changed := normalizeAppData(in)
+	if !changed {
+		t.Error("dropping bad times wasn't reported as a change")
+	}
+	if out.Tasks[0].LastDone != nil || out.Tasks[0].SnoozeUntil != nil {
+		t.Errorf("bad times kept: %v, %v", out.Tasks[0].LastDone, out.Tasks[0].SnoozeUntil)
+	}
+	if out.Tasks[1].LastDone == nil || !out.Tasks[1].LastDone.Equal(good) || out.Tasks[1].SnoozeUntil == nil {
+		t.Errorf("good times lost: %+v", out.Tasks[1])
+	}
+	if _, err := json.Marshal(out); err != nil {
+		t.Errorf("normalized data can't be saved: %v", err)
 	}
 }

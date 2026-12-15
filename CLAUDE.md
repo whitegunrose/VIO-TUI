@@ -52,7 +52,7 @@ The full log with dates and reasons is in [docs/decisions.md](docs/decisions.md)
 - **Undated tasks stay undated** (US-38). Normalize never gives a task a sample due date; undated tasks land in Brain Dump. (Law S6.)
 - **Task priority is optional per task** (US-22). A task with no priority is valid and must sort predictably.
 - **Canvas sync** replaces the Canvas assignment list but keeps manual assignments (`Assignment.Manual`), the user's course fields (location, meetings, notes), and the live task and note lists.
-- **Homebrew / release packaging is deferred as US-34.** Don't add GoReleaser, a tap, or release workflows unless a spec for US-34 says so.
+- **VIO is a personal project.** Homebrew / release packaging (US-34) is dropped: don't add GoReleaser, a tap, or release workflows. The OS keychain (US-35) and Canvas OAuth (US-36) are dropped too.
 - **Data safety:** write app files only through `store.writeFileAtomic`, never `os.WriteFile`. Model changes usually need matching changes in `store.normalizeAppData`.
 - **Canvas token:** stored encrypted in `config.json`. Never log, print, or put it in test fixtures or error messages.
 - **Dependencies:** ask before adding any new module to `go.mod`.

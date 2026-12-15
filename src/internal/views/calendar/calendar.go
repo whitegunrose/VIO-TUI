@@ -407,10 +407,10 @@ func renderSelectedDayItems(data *model.AppData, state *calendarState) string {
 }
 
 func taskStatusLabel(task model.Task) string {
-	if strings.EqualFold(strings.TrimSpace(task.Status), "complete") {
+	switch model.TaskStatus(task, time.Now()) {
+	case model.TaskComplete:
 		return "complete"
-	}
-	if task.DueAt != nil && task.DueAt.Before(time.Now()) {
+	case model.TaskOverdue:
 		return "overdue"
 	}
 	return "in progress"

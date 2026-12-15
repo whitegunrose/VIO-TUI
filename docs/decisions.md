@@ -13,6 +13,25 @@ Affects: <packages, laws, files>
 
 ---
 
+## 2026-12-15 · US-39 · Repeating tasks and snooze
+Decision:
+- The task form gets a **Repeats** field (One-off / Daily / Weekly), and its Due field is optional: left empty, the task has no due date.
+- `x` on a daily or weekly task records `LastDone` instead of completing it; on a one-off task it still toggles complete. `u` undoes a daily or weekly task's check-off for the current period by clearing `LastDone` (the earlier done time isn't kept, since the bucket is the same either way). `z` snoozes any task until tomorrow (local midnight); `z` on a task that is already snoozed un-snoozes it.
+- A daily or weekly task is never overdue or complete: `normalizeAppData` keeps its status `in_progress`, and the pages show it in progress with a repeat badge.
+- `normalizeAppData` cleans cadence to `daily`, `weekly` or empty (anything else means one-off) and drops a `LastDone` or `SnoozeUntil` that JSON can't save.
+Why: Settled while planning US-39. The story didn't say how cadence is set, and the form required a due date, which made undated tasks (and routines) impossible to create.
+Affects: `internal/model` (repeat.go, bucket.go), `internal/store` (normalize), tasks, schedule and calendar views, dashboard; laws B4, B5, S7
+
+## 2026-12-15 · US-22, US-23, US-24, US-30 · Phase 3 plan approved
+Decision: Phase 3 is built in the order US-22 (assignment overlay + task priority) → US-30 (key registry + `?` overlay) → US-24 (`/` search) → US-23 (`:` command bar), with the designs in the 2026-11-20 entries. It is built after US-39 and US-41 and before US-40 and US-42, since US-40's quick-add is the first slice of US-23 and US-42's Prioritized view needs US-22's priority. Time estimates also accept half hours and minutes (`1.5h`, `45m`), still stored as minutes.
+Why: Approved after reviewing the plan; the order follows the stories' dependencies.
+Affects: `internal/model`, `internal/store`, `internal/canvas`, `internal/dates` (`ParseDuration`), new `internal/sift`
+
+## 2026-12-15 · US-34, US-35, US-36, US-45 · VIO is a personal project
+Decision: VIO is built for my own use only. US-34 (Homebrew / release packaging), US-35 (Canvas token in the OS keychain) and US-36 (Canvas OAuth research) are dropped; the token stays AES-GCM encrypted in `config.json`. Canvas sync stays optional, alongside entering everything by hand: new story US-45 makes every kind of data Canvas brings in (courses, assignments and their submitted / missing / late state and dates) enterable by hand. The early commits with `Co-Authored-By` trailers stay as they are; `main`'s history is not rewritten.
+Why: My call: with one user, packaging, a keychain library and OAuth add work and a dependency for no benefit, and the app has to be fully usable without Canvas.
+Affects: `CLAUDE.md` (Current decisions); replaces the 2026-11-19 US-34 entry and the keychain and OAuth direction in the 2026-11-24 Canvas auth entry
+
 ## 2026-12-14 · (health) · Weekly vulnerability check and Dependabot
 Decision: The weekly Fuzz workflow also runs `govulncheck ./...`; if VIO's code reaches a known vulnerability, the run opens a "Vulnerability check failed" issue (or comments on the open one), alongside the existing "Fuzz run failed" issue. Dependabot opens one grouped PR a week for Go modules (`/src`) and one for GitHub Actions. A Dependabot PR that adds a new module to `go.mod` still needs my OK, like any new dependency.
 Why: Keeps dependencies and the toolchain from falling behind again (Go 1.24 had gone out of support unnoticed), and surfaces security fixes without a manual check.
@@ -34,6 +53,7 @@ Why: My call: one place for planning and building.
 Affects: `CLAUDE.md` (intro, rule 4, How a build session runs), `docs/workflow.md`
 
 ## 2026-11-24 · US-35, US-36, US-37 · Canvas auth: current design and direction
+Keychain (US-35) and OAuth (US-36) replaced by "VIO is a personal project" (2026-12-15): both dropped.
 Decision: Today the personal access token is stored AES-GCM encrypted in `config.json` (file mode 0600) with a key derived from username + hostname, so the config isn't portable between machines. OAuth sign-in is to be explored later. Moving the token to the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service), with the encrypted file kept as a fallback, is recommended but not yet approved.
 Why: The file key is built from values that aren't secret, so it mainly guards against the file being copied elsewhere; the keychain encrypts the token with the user's login and, on macOS, limits which apps can read it. OAuth needs a developer key from each school's Canvas admin (or a global key from Instructure) and short-lived tokens with refresh.
 Affects: `internal/store/config.go`, the Canvas settings page. Stories: US-37 (startup crash), US-35 (keychain; library needs approval, new `go.mod` dependency), US-36 (OAuth research). Order: US-37 next, then US-35.
@@ -62,7 +82,7 @@ Affects: new package `internal/sift` (when US-24 is built)
 ## 2026-11-20 · US-22 · Assignment overlay details
 Decision:
 - Overlay entries whose assignment leaves Canvas are kept 30 days (`orphaned_at` stamp, cleared if the assignment comes back), stamped only after a fully successful sync.
-- Estimate is in hours, typed like `+2h`, `2h` or `in 2 hours`; stored as minutes.
+- Estimate is in hours, typed like `+2h`, `2h` or `in 2 hours`; stored as minutes. (Replaced by "Phase 3 plan approved" (2026-12-15): half hours and minutes are allowed too.)
 - "Started" is a badge only; it doesn't change an assignment's state or group. Its look is provisional.
 - Default order inside each Assignments group and Tasks column: priority high → medium → low → none, then due date.
 Why: Settled while planning Phase 3.
@@ -84,6 +104,7 @@ Why: Open question 1 in the roadmap plan.
 Affects: `internal/model`, `internal/store` (normalize), tasks views.
 
 ## 2026-11-19 · US-34 · Homebrew release deferred
+Replaced by "VIO is a personal project" (2026-12-15): US-34 is dropped.
 Decision: GoReleaser + Homebrew tap is deferred until VIO has a tagged release.
 Why: Homebrew needs a stable tagged release (VIO has none yet) and a `vio --version` for the formula's test; the official `homebrew/core` also needs about 225 stars. The plan when US-34 starts: add `vio --version`, tag `v0.1.0`, publish a from-source formula in a `whitegunrose/homebrew-tap` repo, then automate with GoReleaser.
 Affects: nothing until US-34 is picked up.

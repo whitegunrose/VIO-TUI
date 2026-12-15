@@ -121,7 +121,8 @@ Repairs include:
 - filling missing task due dates
 - creating default task start times
 - normalizing task status values
-- marking incomplete tasks as overdue after their due time passes
+- marking incomplete one-off tasks as overdue after their due time passes
+- cleaning task cadence to ``daily``, ``weekly`` or empty, keeping daily and weekly tasks ``in_progress``, and dropping a ``last_done`` or ``snooze_until`` time JSON can't save (law S7)
 
 Returns the repaired data and a boolean showing whether anything changed.
 

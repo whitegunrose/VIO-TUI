@@ -45,18 +45,14 @@ func Bucket(t Task, now time.Time) TaskBucket {
 	if !recurring && isDone(t.Status) {
 		return BucketArchive
 	}
-	if t.SnoozeUntil != nil && !t.SnoozeUntil.Before(today.AddDate(0, 0, 1)) {
+	if Snoozed(t, now) {
 		return BucketLater
 	}
 	if !recurring && t.DueAt == nil {
 		return BucketBrainDump
 	}
 	if recurring {
-		periodStart := today
-		if strings.EqualFold(strings.TrimSpace(t.Cadence), CadenceWeekly) {
-			periodStart = weekStart(today)
-		}
-		if t.LastDone != nil && !t.LastDone.Before(periodStart) {
+		if DoneThisPeriod(t, now) {
 			return BucketLater
 		}
 		return BucketNow

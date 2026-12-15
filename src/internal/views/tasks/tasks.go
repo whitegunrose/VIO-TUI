@@ -3,6 +3,7 @@ package tasks
 import (
 	"VIO/internal/model"
 	"VIO/internal/store"
+	"VIO/internal/theme"
 	"fmt"
 	"slices"
 	"sort"
@@ -74,7 +75,7 @@ func TasksPage(app *tview.Application, data *model.AppData, returnTo func()) tvi
 		AddItem(tview.NewBox(), 0, 1, false)
 
 	// Footer below all 3 task columns
-	const footerHelp = "[ < > ] SWITCH COLUMN   [ ^ v ] SELECT   [ ENTER ] OPEN   [ + ] ADD   [ - ] REMOVE   [ E ] EDIT   [ X ] DONE"
+	const footerHelp = "[ < > ] SWITCH COLUMN   [ ^ v ] SELECT   [ ENTER ] OPEN   [ + ] ADD   [ - ] REMOVE   [ E ] EDIT\n[ X ] DONE   [ U ] UNDO DONE   [ Z ] SNOOZE / UNSNOOZE"
 	footer := tview.NewTextView().
 		SetTextAlign(tview.AlignCenter).
 		SetDynamicColors(true).
@@ -230,7 +231,30 @@ func TasksPage(app *tview.Application, data *model.AppData, returnTo func()) tvi
 			case 'x', 'X', ' ':
 				if index := selectedTask(); index >= 0 {
 					id := data.Tasks[index].ID
-					ToggleComplete(&data.Tasks[index])
+					model.CheckOff(&data.Tasks[index], time.Now())
+					persist()
+					render()
+					selectByID(id)
+					focusColumn(focused)
+				}
+				return nil
+			case 'u', 'U':
+				if index := selectedTask(); index >= 0 {
+					id := data.Tasks[index].ID
+					if !model.UndoDone(&data.Tasks[index], time.Now()) {
+						setStatus(theme.TagYellow + "Nothing to undo: u works on a daily or weekly task checked off this period." + theme.TagReset)
+						return nil
+					}
+					persist()
+					render()
+					selectByID(id)
+					focusColumn(focused)
+				}
+				return nil
+			case 'z', 'Z':
+				if index := selectedTask(); index >= 0 {
+					id := data.Tasks[index].ID
+					model.ToggleSnooze(&data.Tasks[index], time.Now())
 					persist()
 					render()
 					selectByID(id)
@@ -298,6 +322,7 @@ func fillTaskColumn(list *tview.List, data *model.AppData, status string) []stri
 		if task.DueAt != nil {
 			details = append(details, "Due: "+task.DueAt.Format("Jan 2, 3:04 PM"))
 		}
+		details = append(details, RepeatBadges(task, time.Now())...)
 
 		list.AddItem(task.Title, "[gray]"+strings.Join(details, " · ")+"[-]", 0, nil)
 		ids = append(ids, task.ID)
@@ -311,13 +336,8 @@ func fillTaskColumn(list *tview.List, data *model.AppData, status string) []stri
 	return ids
 }
 
+// effectiveTaskStatus is the column a task shows in right now. Daily and
+// weekly tasks always show as in progress (US-39).
 func effectiveTaskStatus(task model.Task) string {
-	status := strings.ToLower(strings.TrimSpace(task.Status))
-	if status == "complete" {
-		return "complete"
-	}
-	if task.DueAt != nil && task.DueAt.Before(time.Now()) {
-		return "overdue"
-	}
-	return "in_progress"
+	return model.TaskStatus(task, time.Now())
 }

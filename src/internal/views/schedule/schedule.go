@@ -271,7 +271,7 @@ func DayPage(app *tview.Application, data *model.AppData, day time.Time, returnL
 			case 'x', 'X', ' ':
 				if it, ok := selected(); ok && onlyTasks(it, "checked off") {
 					keep := list.GetCurrentItem()
-					tasks.ToggleComplete(&data.Tasks[it.Index])
+					model.CheckOff(&data.Tasks[it.Index], time.Now())
 					persist()
 					render(keep)
 				}

@@ -14,8 +14,9 @@ import (
 	"github.com/rivo/tview"
 )
 
-// TaskDetailPage shows one task. From here: e edits it, x toggles
-// complete, - deletes it. returnTo runs on Esc and after a delete.
+// TaskDetailPage shows one task. From here: e edits it, x checks it off
+// (toggles complete, or marks a daily or weekly task done), u undoes a
+// daily or weekly check-off, z snoozes or un-snoozes, - deletes it. returnTo runs on Esc and after a delete.
 func TaskDetailPage(app *tview.Application, data *model.AppData, taskID string, returnTo func()) tview.Primitive {
 	var page tview.Primitive
 	var body, footer *tview.TextView
@@ -24,7 +25,7 @@ func TaskDetailPage(app *tview.Application, data *model.AppData, taskID string, 
 		return slices.IndexFunc(data.Tasks, func(t model.Task) bool { return t.ID == taskID })
 	}
 
-	hints := theme.KeyHints("e", "edit", "x", "toggle complete", "-", "delete", "j/k", "scroll")
+	hints := theme.KeyHints("e", "edit", "x", "done", "u", "undo done", "z", "snooze", "-", "delete", "j/k", "scroll")
 	show := func() { app.SetRoot(page, true).SetFocus(body) }
 	refresh := func() {
 		if i := index(); i >= 0 {
@@ -57,7 +58,20 @@ func TaskDetailPage(app *tview.Application, data *model.AppData, taskID string, 
 			app.SetRoot(form, true).SetFocus(form)
 			return true
 		case 'x', 'X', ' ':
-			ToggleComplete(&data.Tasks[i])
+			model.CheckOff(&data.Tasks[i], time.Now())
+			save()
+			refresh()
+			return true
+		case 'u', 'U':
+			if !model.UndoDone(&data.Tasks[i], time.Now()) {
+				footer.SetText(hints + "\n" + theme.TagYellow + "Nothing to undo: u works on a daily or weekly task checked off this period." + theme.TagReset)
+				return true
+			}
+			save()
+			refresh()
+			return true
+		case 'z', 'Z':
+			model.ToggleSnooze(&data.Tasks[i], time.Now())
 			save()
 			refresh()
 			return true
@@ -89,17 +103,26 @@ func TaskDetailPage(app *tview.Application, data *model.AppData, taskID string, 
 	return page
 }
 
-// ToggleComplete flips a task between complete and not complete. Reopened
-// tasks go back to in progress (the store marks them overdue if past due).
-func ToggleComplete(t *model.Task) {
-	if effectiveTaskStatus(*t) == "complete" {
-		t.Status = "in_progress"
-		if t.DueAt != nil && t.DueAt.Before(time.Now()) {
-			t.Status = "overdue"
+// RepeatBadges are the short labels for a task's repeat and snooze state,
+// shown under it in lists: "↻ daily", "✓ done today", "snoozed until Thu".
+func RepeatBadges(t model.Task, now time.Time) []string {
+	var badges []string
+	switch model.NormalizeCadence(t.Cadence) {
+	case model.CadenceDaily:
+		badges = append(badges, "↻ daily")
+		if model.DoneThisPeriod(t, now) {
+			badges = append(badges, "✓ done today")
 		}
-		return
+	case model.CadenceWeekly:
+		badges = append(badges, "↻ weekly")
+		if model.DoneThisPeriod(t, now) {
+			badges = append(badges, "✓ done this week")
+		}
 	}
-	t.Status = "complete"
+	if model.Snoozed(t, now) {
+		badges = append(badges, "snoozed until "+t.SnoozeUntil.In(time.Local).Format("Mon"))
+	}
+	return badges
 }
 
 func renderTaskDetail(data *model.AppData, t model.Task) string {
@@ -127,6 +150,22 @@ func renderTaskDetail(data *model.AppData, t model.Task) string {
 	}
 	if t.StartsAt != nil {
 		b.WriteString(detail.Field("Starts", t.StartsAt.In(time.Local).Format("Mon Jan 2, 3:04 PM")))
+	}
+	if model.IsRecurring(t) {
+		repeats, period := "Daily", "today"
+		if model.NormalizeCadence(t.Cadence) == model.CadenceWeekly {
+			repeats, period = "Weekly", "this week"
+		}
+		if model.DoneThisPeriod(t, now) {
+			repeats += theme.TagGreen + "  ✓ done " + period + theme.TagReset
+		}
+		b.WriteString(detail.Field("Repeats", repeats))
+		if t.LastDone != nil {
+			b.WriteString(detail.Field("Last done", t.LastDone.In(time.Local).Format("Mon Jan 2, 3:04 PM")))
+		}
+	}
+	if model.Snoozed(t, now) {
+		b.WriteString(detail.Field("Snoozed", "until "+t.SnoozeUntil.In(time.Local).Format("Mon Jan 2")+theme.TagMuted+"  (z to un-snooze)"+theme.TagReset))
 	}
 
 	b.WriteString(detail.Section("Description"))
