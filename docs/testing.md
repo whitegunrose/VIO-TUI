@@ -74,6 +74,7 @@ Laws still without a fuzz test:
 
 ## CI
 
-- `.github/workflows/ci.yml` (every push and PR): `gofmt -l`, `go vet`, `go build`, `go test` on Linux and Windows for every push and PR, plus macOS on pushes to `main`; `go test -race` on Linux.
+- `.github/workflows/ci.yml` (every push and PR): `gofmt -l`, `go vet`, `go build`, `go test` on Linux and Windows; `go test -race` on Linux.
+- `.github/workflows/macos.yml` (Mondays 09:47 UTC, and on demand with `gh workflow run macos.yml`): the same checks on macOS. A failure opens a "macOS check failed" issue (or comments on the open one); if the log says no runner was assigned, nothing in VIO failed: re-run it.
 - `.github/workflows/fuzz.yml` (Mondays 09:17 UTC, and on demand): each fuzz target for 60s in `America/Los_Angeles`; a failing input is uploaded as an artifact, and a "Fuzz run failed" issue is opened (or commented on, if one is already open). The same run checks for known vulnerabilities with `govulncheck`; a finding opens a "Vulnerability check failed" issue the same way.
 - `.github/dependabot.yml`: every Monday, one grouped PR for Go module updates and one for GitHub Actions updates.

@@ -13,6 +13,11 @@ Affects: <packages, laws, files>
 
 ---
 
+## 2026-12-15 · (health) · macOS checks move to a weekly workflow
+Decision: CI (`ci.yml`) runs Linux and Windows only, on every push and PR. The macOS checks (gofmt, vet, build, test) move to `.github/workflows/macos.yml`, run Mondays at 09:47 UTC and on demand. A failed run opens a "macOS check failed" issue, or comments on the open one, saying to re-run when no runner was assigned. Replaces the macOS part of the 2026-12-14 "Go 1.26, macOS CI on main only" entry.
+Why: Running macOS only on pushes to `main` still turned `main` red: the merges of PRs #12 and #14 failed because GitHub never assigned a macOS runner, with no test failing. VIO is developed and tested on a Mac every session, so a weekly macOS check loses little.
+Affects: `.github/workflows/ci.yml`, `.github/workflows/macos.yml`, `docs/testing.md`
+
 ## 2026-12-15 · US-39 · Repeating tasks and snooze
 Decision:
 - The task form gets a **Repeats** field (One-off / Daily / Weekly), and its Due field is optional: left empty, the task has no due date.
@@ -38,6 +43,7 @@ Why: Keeps dependencies and the toolchain from falling behind again (Go 1.24 had
 Affects: `.github/workflows/fuzz.yml`, `.github/dependabot.yml`, `docs/testing.md`
 
 ## 2026-12-14 · (health) · Go 1.26, macOS CI on main only, fuzz failures open an issue
+macOS part replaced by "macOS checks move to a weekly workflow" (2026-12-15).
 Decision: The module targets Go 1.26, with `toolchain go1.26.12` in `go.mod` so CI and local builds use a patched release; dependencies updated (tcell v2.13.10, tview v0.42.0, x/sys, x/term, x/text; adds the indirect `clipperhouse/uax29/v2` that go-runewidth now needs). CI runs Linux and Windows on every push and PR, and adds macOS only on pushes to `main` (and manual runs of `main`). The weekly fuzz workflow opens a "Fuzz run failed" issue when a target fails, or comments on the open one. GitHub Actions moved to checkout v7, setup-go v7 and upload-artifact v7 (Node 24).
 Why: Go 1.24 no longer gets security fixes. macOS runners were often never assigned, which marked runs red with no test failing. The Nov 30 fuzz failure went unnoticed for two weeks. Node 20 actions are deprecated.
 Affects: `src/go.mod`, `src/go.sum`, `.github/workflows/ci.yml`, `.github/workflows/fuzz.yml`, `CLAUDE.md`, `README.md`, `docs/testing.md`
