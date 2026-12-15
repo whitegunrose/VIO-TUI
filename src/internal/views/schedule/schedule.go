@@ -24,7 +24,8 @@ func SchedulePage(app *tview.Application, data *model.AppData, returnTo func()) 
 
 // DayPage shows one day's agenda: class meetings, assignments due and
 // tasks due, in time order. + adds a task due that day; e, - and x edit,
-// delete and complete the selected task; Enter opens any item. ←/→ (h/l)
+// delete and check off the selected task, u undoes a daily or weekly
+// check-off and z snoozes or un-snoozes it (US-39); Enter opens any item. ←/→ (h/l)
 // move between days and t jumps to today. returnLabel names the screen
 // Esc goes back to (e.g. "MAIN", "CALENDAR").
 func DayPage(app *tview.Application, data *model.AppData, day time.Time, returnLabel string, returnTo func()) tview.Primitive {
@@ -75,7 +76,7 @@ func DayPage(app *tview.Application, data *model.AppData, day time.Time, returnL
 
 	// Footer
 
-	const help = "[ + ] ADD TASK   [ - ] REMOVE   [ E ] EDIT   [ X ] DONE   [ ENTER ] OPEN   [ < > ] DAY   [ T ] TODAY"
+	const help = "[ + ] ADD TASK   [ - ] REMOVE   [ E ] EDIT   [ ENTER ] OPEN   [ < > ] DAY   [ T ] TODAY\n[ X ] DONE   [ U ] UNDO DONE   [ Z ] SNOOZE / UNSNOOZE"
 	footer := tview.NewTextView().
 		SetTextAlign(tview.AlignCenter).
 		SetDynamicColors(true).
@@ -276,6 +277,25 @@ func DayPage(app *tview.Application, data *model.AppData, day time.Time, returnL
 					render(keep)
 				}
 				return nil
+			case 'u', 'U':
+				if it, ok := selected(); ok && onlyTasks(it, "checked off") {
+					keep := list.GetCurrentItem()
+					if !model.UndoDone(&data.Tasks[it.Index], time.Now()) {
+						setStatus(theme.TagYellow + "Nothing to undo: u works on a daily or weekly task checked off this period." + theme.TagReset)
+						return nil
+					}
+					persist()
+					render(keep)
+				}
+				return nil
+			case 'z', 'Z':
+				if it, ok := selected(); ok && onlyTasks(it, "snoozed") {
+					keep := list.GetCurrentItem()
+					model.ToggleSnooze(&data.Tasks[it.Index], time.Now())
+					persist()
+					render(keep)
+				}
+				return nil
 			}
 		}
 		return event
@@ -326,14 +346,20 @@ func fillAgenda(list *tview.List, data *model.AppData, items []model.AgendaItem)
 			sub = "   assignment · due " + it.At.Format("3:04 PM") + courseSuffix(data, it.CourseIndex)
 		case model.ItemTask:
 			t := data.Tasks[it.Index]
+			now := time.Now()
 			mark := theme.TagYellow + "● " + theme.TagReset
 			name := tview.Escape(it.Title)
-			if strings.EqualFold(t.Status, "complete") {
+			// Done: a completed one-off task, or a daily or weekly task
+			// checked off this period (US-39)
+			if model.TaskStatus(t, now) == model.TaskComplete || model.DoneThisPeriod(t, now) {
 				mark = theme.TagGreen + "✓ " + theme.TagReset
 				name = theme.TagMuted + name + theme.TagReset
 			}
 			main = mark + name
 			sub = "   task · due " + it.At.Format("3:04 PM") + courseSuffix(data, it.CourseIndex)
+			if badges := tasks.RepeatBadges(t, now); len(badges) > 0 {
+				sub += " · " + strings.Join(badges, " · ")
+			}
 		}
 		list.AddItem(main, sub, 0, nil)
 	}
