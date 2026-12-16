@@ -31,6 +31,9 @@ jobs:
           - model FuzzMeetingConflicts
           - model FuzzAgendaOrder
           - model FuzzBucket
+          - model FuzzNowList
+          - model FuzzNextClass
+          - model FuzzNextDue
           - store FuzzNormalize
           - store FuzzLoad
           - store FuzzLoadCanvasConfig

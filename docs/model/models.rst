@@ -187,6 +187,27 @@ Repeating and snoozing (US-39)
 
 ``CheckOff`` records ``now`` as a daily or weekly task's ``LastDone``, and toggles a one-off task between complete and not complete (reopened past its due date, it is overdue). ``UndoDone`` clears ``LastDone`` if the task was checked off this period (today, or this week from Monday) and reports whether it did. ``ToggleSnooze`` snoozes a task until tomorrow's local midnight, or un-snoozes one that is snoozed, and reports whether it is snoozed afterwards. ``TaskStatus`` is the status shown on screen (``TaskInProgress``, ``TaskOverdue`` or ``TaskComplete``); a daily or weekly task is always in progress. Pages call these and keep no task logic of their own.
 
+Home page (US-41)
+~~~~~~~~~~~~~~~~~
+
+.. code-block:: go
+
+   func (d *AppData) NowList(now time.Time) []NowGroup
+   func AssignmentInNowWindow(a Assignment, now time.Time) bool
+   func (d *AppData) OlderMissed(now time.Time) int
+   func (d *AppData) BucketCounts(now time.Time) map[TaskBucket]int
+   func (d *AppData) NextClass(now time.Time) (AgendaItem, bool)
+   func (d *AppData) NextDue(now time.Time) (NowItem, bool)
+   func TaskDone(t Task, now time.Time) bool
+   func (d *AppData) AssignmentCounts(now time.Time) (dueSoon, attention, undated int)
+   func (d *AppData) WeeklyMeetings() (meetings, courses int)
+
+``NowList`` is Home's hero: every task whose bucket is Now, plus every assignment in the Now window (``AssignmentInNowWindow``: not submitted, and due from midnight 14 days ago up to midnight after the 7th day ahead, in local calendar days; undated assignments never). Items come in ``NowGroup``\ s, one per course in course order with "no course" (``CourseIndex`` -1) last, and inside a group by due date (oldest first, undated last), then title, kind and ID, so the order never depends on the order things are saved in. Each ``NowItem`` carries its ``Kind`` (``ItemTask`` or ``ItemAssignment``), its index in ``Tasks`` or ``Assignments``, and its ID.
+
+``OlderMissed`` counts unsubmitted assignments due before the window. ``BucketCounts`` counts tasks per bucket for the empty state. ``NextClass`` is the class today that is on now or starts next. ``NextDue`` is the soonest task or assignment due at or after now that isn't done (``TaskDone``: a one-off task marked complete, or a daily or weekly task done this period). ``AssignmentCounts`` and ``WeeklyMeetings`` give the School hub's summaries.
+
+Laws B6, B7, M6 and M7 in ``docs/testing.md``.
+
 AppData
 ~~~~~~~
 

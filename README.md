@@ -132,7 +132,7 @@ On first launch VIO creates a `vio/` folder in your OS config directory:
 | Linux   | `~/.config/vio/` (or `$XDG_CONFIG_HOME/vio/`) |
 | Windows | `%AppData%\vio\`                       |
 
-- **`data.json`** — your student info, courses, assignments, and tasks. It's seeded with sample data on first run so the dashboard isn't empty; edit or replace it with your own.
+- **`data.json`** — your student info, courses, assignments, and tasks. It's seeded with sample data on first run so Home isn't empty; edit or replace it with your own.
 - **`data.json.bak`** — the previous version of `data.json`. Saves are crash-safe, but if `data.json` ever can't be read, VIO offers to restore this backup on launch (the unreadable file is kept as `data.json.corrupt-<date>`).
 - **`config.json`** — Canvas settings. Your API token is encrypted with a key tied to your username and hostname, so this file won't work if copied to another machine — just re-enter your token there.
 
@@ -148,33 +148,49 @@ Launch VIO from any terminal:
 vio        # or `go run .` from src/
 ```
 
-On the very first launch you'll be asked whether to **configure Canvas** now. It's optional — choose *Skip For Now* to use local data only. You can set it up later from the dashboard.
+On the very first launch you'll be asked whether to **configure Canvas** now. It's optional — choose *Skip For Now* to use local data only. You can set it up later with `c` on Home.
 
-### Dashboard
+### Home
 
-The dashboard shows five panels, each with a quick summary:
+VIO opens on **Home**. The nav bar at the top lists six sections, and the number keys open them from any page (except while you're typing in a field or a form is open):
 
-| # | Panel       | What it shows                                  |
-|---|-------------|------------------------------------------------|
-| 1 | Calendar    | The current month and what's due               |
-| 2 | Courses     | Your enrolled courses                          |
-| 3 | Tasks       | Personal to-dos and their status               |
-| 4 | Schedule    | Class meeting times and locations              |
-| 5 | Assignments | Upcoming coursework and due dates              |
+| Key | Section      | What it opens                                               |
+|-----|--------------|-------------------------------------------------------------|
+| `1` | Home         | The Now list and today's strips                             |
+| `2` | Tasks        | Every task, by status                                       |
+| `3` | School       | Calendar, Courses, Assignments and Today's schedule         |
+| `4` | Applications | Not built yet (a one-line message)                          |
+| `5` | Orgs         | Not built yet (a one-line message)                          |
+| `6` | Misc         | Notes                                                       |
 
-| Key           | Action                                 |
-|---------------|----------------------------------------|
-| `1` – `5`     | Focus a panel                          |
-| `Enter`       | Open the focused panel full-screen     |
-| `a`           | Open Assignments                       |
-| `c`           | Open Canvas settings                   |
-| `q`           | Quit VIO                               |
+Under the nav bar are four slim strips: **+ add task**, **Next class** (the class on now, or the next one today), **Next due** (the soonest task or assignment, with its name and time) and **t today**. The Canvas sync status sits at the right of the nav bar.
 
-### Inside a panel
+The rest of the screen is the **Now list**, grouped by course:
+
+- tasks in the Now bucket: due or overdue within 7 days, or a daily or weekly task not yet done this period;
+- assignments not yet submitted, due from midnight 14 days ago to the end of the 7th day ahead. Undated assignments stay on the Assignments page as *no due date yet*.
+
+A line under the list counts older missing or overdue assignments; press `a` to see them. When nothing is in Now, Home says so and counts what's in Later, Brain Dump and Archive.
+
+| Key             | Action                                                   |
+|-----------------|----------------------------------------------------------|
+| `↑` / `↓`, `j` / `k` | Move through the Now list                           |
+| `Enter`         | Open the selected task or assignment                     |
+| `x` / `u` / `z` | Done / undo done / snooze, on tasks only                 |
+| `e`             | Edit the selected task, or an assignment you added       |
+| `+`             | Add a task                                               |
+| `t`             | Today's schedule                                         |
+| `a`             | Assignments                                              |
+| `c`             | Canvas settings                                          |
+| `q`             | Quit VIO                                                 |
+
+Canvas assignments are read-only in VIO: `x`, `u` and `z` on one just show a short message.
+
+### Inside a page
 
 | Key             | Action                                         |
 |-----------------|------------------------------------------------|
-| `Esc`           | Return to the dashboard                        |
+| `Esc`           | Go back to the page you came from              |
 | `←` / `→`       | *(Calendar)* Previous / next day               |
 | `↑` / `↓`       | *(Calendar)* Previous / next week              |
 | `p` / `n`       | *(Calendar)* Previous / next week or month     |
@@ -190,11 +206,11 @@ A task's **Repeats** field makes it daily or weekly: it never completes, and com
 
 Due-date fields accept short forms like `fri 5pm`, `tomorrow`, `+3d`, `next tue noon` or `11/20`, and show how they'll be read as you type.
 
-The dashboard header shows Canvas sync status (*synced 3m ago*, *offline*, *sync failed*). Assignments that Canvas marks missing, or that are past due without a submission, are flagged in red; submitted ones are hidden from summaries.
+The nav bar shows Canvas sync status (*synced 3m ago*, *offline*, *sync failed*). Assignments that Canvas marks missing, or that are past due without a submission, are flagged in red; submitted ones are hidden from summaries.
 
 ### Canvas sync
 
-Press `c` on the dashboard to open Canvas settings, then fill in:
+Press `c` on Home to open Canvas settings, then fill in:
 
 - **Canvas Domain** — your school's Canvas host, e.g. `myschool.instructure.com` (`https://` is added automatically)
 - **Canvas API Key** — generate one in Canvas under **Account → Settings → Approved Integrations → + New Access Token**
@@ -266,12 +282,12 @@ Contributions are welcome! If you have an idea that would make VIO better, open 
 
 ```
 src/
-├── main.go                 # entry point: loads data, builds dashboard, runs Canvas polling
+├── main.go                 # entry point: loads data, opens Home, runs Canvas polling
 └── internal/
     ├── model/              # AppData, Course, Assignment, Task structs
     ├── store/              # data.json + encrypted config.json persistence
     ├── canvas/             # Canvas REST client and sync/merge logic
-    ├── widgets/            # dashboard panels, key handling, panel → page routing
+    ├── widgets/            # Home page, shared page frame, nav keys and page routing
     ├── views/<feature>/    # full-screen pages (calendar, courses, tasks, schedule, assignments, settings)
     └── asciiart/           # large ASCII day/month headers for the calendar
 ```
@@ -281,7 +297,7 @@ Package reference docs live in [`docs/`](docs/).
 ### Things to keep in mind
 
 - **Adding a model field?** Update the defaults and normalization in `internal/store/store.go` too — every load and save runs through `normalizeAppData`.
-- **Adding or reordering a dashboard panel?** Keep `BuildMainWidgets`, `RefreshMainWidgets`, and the `ScreenRouter` switch in the same order.
+- **Adding a section to the nav bar?** Add it to `Section` and `sectionNames` in `widgets/frame.go` and to `Router.Show` in `widgets/screenrouter.go`.
 - **New pages** follow the pattern `XxxPage(app *tview.Application, data *model.AppData, returnTo func()) tview.Primitive` and call `returnTo` on `Esc`.
 - **UI updates from goroutines** (e.g. network calls) must go through `app.QueueUpdateDraw`.
 - **Colored text** uses tview tags like `[green]...[-]`, so `TextView`s need `SetDynamicColors(true)`.

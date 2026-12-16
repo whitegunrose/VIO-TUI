@@ -6,67 +6,39 @@ Source file: ``internal/widgets/screenrouter.go``
 Overview
 --------
 
-This module connects the dashboard widgets to their full-screen pages. The dashboard has five selectable panels, and each panel index maps to a specific page such as Calendar, Courses, Tasks, Schedule, or Assignments.
+The router (US-41) switches between VIO's pages. The nav bar's six sections open with keys ``1`` to ``6``: Home, Tasks, School, Applications, Orgs and Misc (the Notes page). Pages opened from Home or the School hub get a ``returnTo`` callback that goes back there, so Esc always returns to where a page was opened from.
 
-The router keeps page switching centralized so the main program does not need to know the details of every screen.
+Types and Functions
+-------------------
 
-Functions
----------
-
-ScreenRouter
-~~~~~~~~~~~~
+Router
+~~~~~~
 
 .. code-block:: go
 
-   func ScreenRouter(
-       app *tview.Application,
-       widgets []tview.Primitive,
-       layout *tview.Flex,
-       data *model.AppData,
-   ) func(index int)
+   func NewRouter(app *tview.Application, data *model.AppData) *Router
 
-Creates and returns a callback that opens a screen based on a selected dashboard index.
+Builds the router, the Canvas sync status line and the Home page. ``main.go`` then calls ``SetCanvasSettings`` with the function the ``c`` key opens, and installs ``Capture`` with ``app.SetInputCapture``.
 
-``app``
-    The running ``tview.Application``. It is used to replace the root screen.
+``Show(section Section)``
+    Opens a section: Home (re-rendered each time, with the Now list focused), the Tasks page, the School hub, the Applications or Orgs placeholder, or Notes.
 
-``widgets``
-    The dashboard widgets. These are used to restore focus when returning from a full page.
+``Refresh()``
+    Re-renders Home from the data, keeping the selected row. ``main.go`` calls it after a Canvas sync and every 30 seconds so the Today strip follows the clock.
 
-``layout``
-    The main dashboard layout. Sub-pages use this to return to the dashboard.
+``Status() *SyncStatus``
+    The Canvas sync line shown at the right of every frame's nav bar.
 
-``data``
-    Pointer to the loaded application data. This is passed into each page so the screens can display courses, assignments, tasks, and student information.
+Capture
+~~~~~~~
 
-How it works:
+.. code-block:: go
 
-``ScreenRouter`` returns an anonymous function. When that function receives an index, it creates the matching page and sets it as the root screen.
+   func (r *Router) Capture(event *tcell.EventKey) *tcell.EventKey
 
-Index mapping:
+The app-wide key handler. A digit from ``1`` to ``6`` (without Alt or Ctrl) opens that section, but only when both are true:
 
-``0``
-    Opens the Calendar page.
+- focus is inside the page the router last put on screen. A page that shows a form, a pop-up or a detail page of its own sets it as the root, which moves focus out of the router's page, so digits are typed into the form instead;
+- the focused widget isn't a text or form widget (``IsTyping``: input fields, text areas, dropdowns, checkboxes, forms, buttons and modals), so a digit typed in the Notes editor or a page's text field stays text.
 
-``1``
-    Opens the Courses page.
-
-``2``
-    Opens the Tasks page.
-
-``3``
-    Opens the Schedule page.
-
-``4``
-    Opens the Assignments page.
-
-Each page receives a ``returnTo`` callback. That callback restores the dashboard layout and returns focus to the widget that opened the page.
-
-Default case:
-
-If an unknown index is passed in, the router creates a simple fallback ``TextView`` showing which box was selected. Pressing Escape returns to the dashboard.
-
-Notes
------
-
-The router does not decide how the user navigates. It only opens pages. Keyboard handling is handled separately by the navigation module.
+Otherwise the event passes through unchanged.

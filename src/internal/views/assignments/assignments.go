@@ -34,7 +34,7 @@ func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func(
 	quitText := tview.NewTextView().
 		SetDynamicColors(true).
 		SetTextAlign(tview.AlignCenter).
-		SetText("[white::b][ ESC ] To RETURN TO MAIN")
+		SetText("[white::b][ ESC ] To GO BACK")
 
 	quit := tview.NewFlex().
 		SetDirection(tview.FlexRow).

@@ -14,7 +14,7 @@ var (
 	ColSurface = tcell.NewHexColor(0x283457) // selected rows
 	ColBorder  = tcell.NewHexColor(0x3b4261)
 	ColFg      = tcell.NewHexColor(0xc0caf5)
-	ColMuted   = tcell.NewHexColor(0x565f89)
+	ColMuted   = tcell.NewHexColor(0x8089b3) // readable on dark and transparent terminals (US-41)
 	ColAccent  = tcell.NewHexColor(0x7aa2f7) // focus, headings
 	ColKey     = tcell.NewHexColor(0xbb9af7) // key hints, tags
 	ColRed     = tcell.NewHexColor(0xf7768e)
@@ -50,13 +50,14 @@ func ColorTag(c tcell.Color) string {
 // Color tags for TextViews with SetDynamicColors(true).
 const (
 	TagBorder = "[#3b4261]"
-	TagMuted  = "[#565f89]"
+	TagMuted  = "[#8089b3]"
 	TagAccent = "[#7aa2f7]"
 	TagKey    = "[#bb9af7]"
 	TagRed    = "[#f7768e]"
 	TagYellow = "[#e0af68]"
 	TagGreen  = "[#9ece6a]"
 	TagCyan   = "[#7dcfff]"
+	TagActive = "[#1a1b26:#7aa2f7:b]" // the current section in the nav bar
 	TagBold   = "[::b]"
 	TagReset  = "[-:-:-]"
 )

@@ -206,3 +206,247 @@ func FuzzBucket(f *testing.F) {
 		}
 	})
 }
+
+// fuzzHomeData builds tasks and assignments from fuzzer bytes, 5 bytes an
+// item: kind, flags, a due offset from now (in 17-minute steps, up to
+// about a year either way) and a course. Titles come from a small set so
+// ties in due date and title are common.
+func fuzzHomeData(now time.Time, raw []byte) AppData {
+	d := AppData{Courses: []Course{{ID: "c0", Code: "COMP 440"}, {ID: "c1", Code: "COMP 467"}, {ID: "c2", Code: "GEOL 112"}}}
+	titles := []string{"Lab", "Quiz", "Lab "}
+	courses := []string{"", "c0", "c1", "c2", "gone"}
+	for i := 0; i+5 <= len(raw) && i < 5*60; i += 5 {
+		b := raw[i : i+5]
+		var due *time.Time
+		if b[1]&1 == 0 {
+			off := time.Duration(int16(uint16(b[2])<<8|uint16(b[3]))) * 17 * time.Minute
+			v := now.Add(off)
+			due = &v
+		}
+		id := string(rune('a'+i%26)) + string(rune('a'+i/26%26))
+		title := titles[int(b[0]>>1)%len(titles)]
+		course := courses[int(b[4])%len(courses)]
+		if b[0]%2 == 0 {
+			d.Tasks = append(d.Tasks, Task{
+				ID: id, Title: title, CourseID: course, DueAt: due,
+				Status:  []string{"in_progress", "complete", "overdue"}[int(b[1]>>1)%3],
+				Cadence: []string{"", CadenceDaily, CadenceWeekly}[int(b[1]>>3)%3],
+			})
+			continue
+		}
+		if course == "" {
+			course = "c0"
+		}
+		d.Assignments = append(d.Assignments, Assignment{
+			ID: id, Name: title, CourseID: course, DueAt: due,
+			HasSubmitted: b[1]&2 != 0, IsMissing: b[1]&4 != 0, IsLate: b[1]&8 != 0,
+		})
+	}
+	return d
+}
+
+func fuzzHomeSeeds(f *testing.F) {
+	f.Add(int64(1797379380), []byte{0, 0, 0, 10, 1, 1, 0, 255, 200, 2, 1, 4, 255, 0, 3, 2, 8, 0, 0, 0})
+	f.Add(int64(1805102400), []byte{1, 0, 0, 0, 1, 1, 0, 0, 0, 2, 3, 2, 1, 0, 3, 0, 1, 0, 0, 4, 4, 16, 0, 1, 0})
+	f.Add(int64(1793520000), []byte{1, 0, 255, 0, 1, 1, 0, 254, 200, 2, 0, 9, 0, 0, 0, 2, 17, 0, 0, 1})
+	f.Add(int64(0), []byte{})
+}
+
+// Law B6: the Now list holds exactly the tasks whose bucket is Now plus
+// every assignment in the Now window, each once, grouped by course in
+// course order with "no course" last and ordered by due date inside a
+// group; reversing the saved order of tasks and assignments doesn't
+// change it.
+// Law B7: a submitted, undated or out-of-window assignment is never in
+// the Now list, and the window's edges are local midnights (14 days back,
+// after the 7th day ahead), also across daylight-saving changes.
+func FuzzNowList(f *testing.F) {
+	fuzzHomeSeeds(f)
+	f.Fuzz(func(t *testing.T, nowSec int64, raw []byte) {
+		const span = int64(1) << 33
+		now := time.Unix(nowSec%span, 0)
+		d := fuzzHomeData(now, raw)
+		groups := d.NowList(now)
+
+		type key struct{ kind, id string }
+		seen := map[key]int{}
+		var order []key
+		lastRank := -1
+		for _, g := range groups {
+			rank := g.CourseIndex
+			if rank < 0 {
+				rank = len(d.Courses)
+			}
+			// Law B6: groups in course order, no course last, none empty or repeated
+			if rank <= lastRank || len(g.Items) == 0 {
+				t.Fatalf("groups out of course order or empty: %+v", groups)
+			}
+			lastRank = rank
+			for j, it := range g.Items {
+				if it.CourseIndex != g.CourseIndex {
+					t.Fatalf("item %+v in group for course %d", it, g.CourseIndex)
+				}
+				if j > 0 && nowItemLess(it, g.Items[j-1]) {
+					t.Fatalf("items out of order in group %d: %+v", g.CourseIndex, g.Items)
+				}
+				k := key{it.Kind, it.ID}
+				seen[k]++
+				order = append(order, k)
+				// Law B7: only unsubmitted, dated assignments inside the window
+				if it.Kind == ItemAssignment {
+					a := d.Assignments[it.Index]
+					y, m, dd := now.In(time.Local).Date()
+					from := time.Date(y, m, dd-14, 0, 0, 0, 0, time.Local)
+					until := time.Date(y, m, dd+8, 0, 0, 0, 0, time.Local)
+					if a.Done() || a.DueAt == nil || a.DueAt.Before(from) || !a.DueAt.Before(until) {
+						t.Fatalf("assignment %+v is in Now at %v, outside %v – %v", a, now, from, until)
+					}
+				}
+			}
+		}
+		// Law B6: exactly the Now tasks and in-window assignments, each once
+		want := 0
+		for _, tk := range d.Tasks {
+			if Bucket(tk, now) == BucketNow {
+				want++
+				if seen[key{ItemTask, tk.ID}] != 1 {
+					t.Fatalf("task %+v (bucket Now) appears %d times", tk, seen[key{ItemTask, tk.ID}])
+				}
+			} else if seen[key{ItemTask, tk.ID}] != 0 {
+				t.Fatalf("task %+v (bucket %s) is in the Now list", tk, Bucket(tk, now))
+			}
+		}
+		for _, a := range d.Assignments {
+			if AssignmentInNowWindow(a, now) {
+				want++
+				if seen[key{ItemAssignment, a.ID}] != 1 {
+					t.Fatalf("assignment %+v appears %d times", a, seen[key{ItemAssignment, a.ID}])
+				}
+			}
+		}
+		if len(order) != want {
+			t.Fatalf("Now list has %d items, want %d", len(order), want)
+		}
+		// Law B6: saved order doesn't matter
+		rev := AppData{Courses: d.Courses}
+		for i := len(d.Tasks) - 1; i >= 0; i-- {
+			rev.Tasks = append(rev.Tasks, d.Tasks[i])
+		}
+		for i := len(d.Assignments) - 1; i >= 0; i-- {
+			rev.Assignments = append(rev.Assignments, d.Assignments[i])
+		}
+		var revOrder []key
+		for _, g := range rev.NowList(now) {
+			for _, it := range g.Items {
+				revOrder = append(revOrder, key{it.Kind, it.ID})
+			}
+		}
+		if !reflect.DeepEqual(order, revOrder) {
+			t.Fatalf("Now list order depends on saved order:\n %v\n %v", order, revOrder)
+		}
+
+		// Law B7: the edges are local midnights
+		y, m, dd := now.In(time.Local).Date()
+		from := time.Date(y, m, dd-14, 0, 0, 0, 0, time.Local)
+		until := time.Date(y, m, dd+8, 0, 0, 0, 0, time.Local)
+		for _, c := range []struct {
+			due  time.Time
+			want bool
+		}{{from, true}, {from.Add(-time.Minute), false}, {until.Add(-time.Minute), true}, {until, false}} {
+			due := c.due
+			if got := AssignmentInNowWindow(Assignment{DueAt: &due}, now); got != c.want {
+				t.Fatalf("at %v, due %v in window = %v, want %v", now, due, got, c.want)
+			}
+		}
+	})
+}
+
+// Law M6: NextClass never returns a class that has already ended, and no
+// other class today that hasn't ended starts before the one it returns.
+func FuzzNextClass(f *testing.F) {
+	f.Add(int64(1797379380), 510, 585, 930, 1005, 1080, 1215)
+	f.Add(int64(1805102400), 600, 675, 600, 640, 0, 1439)
+	f.Fuzz(func(t *testing.T, nowSec int64, s1, e1, s2, e2, s3, e3 int) {
+		const span = int64(1) << 33
+		now := time.Unix(nowSec%span, 0)
+		clamp := func(n int) int { return ((n % 1440) + 1440) % 1440 }
+		day := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}[now.In(time.Local).Weekday()]
+		var d AppData
+		for i, se := range [][2]int{{s1, e1}, {s2, e2}, {s3, e3}} {
+			d.Courses = append(d.Courses, Course{ID: string(rune('a' + i)), Code: "C", Meetings: []Meeting{
+				{Days: []string{day}, Start: hhmm(clamp(se[0])), End: hhmm(clamp(se[1]))},
+			}})
+		}
+		it, ok := d.NextClass(now)
+		var open []AgendaItem
+		for _, a := range d.Agenda(now, false) {
+			if a.Kind == ItemClass && a.End.After(now) {
+				open = append(open, a)
+			}
+		}
+		if !ok {
+			if len(open) > 0 {
+				t.Fatalf("NextClass found nothing at %v but %+v hasn't ended", now, open[0])
+			}
+			return
+		}
+		if it.Kind != ItemClass || !it.End.After(now) || !SameLocalDay(it.At, now) {
+			t.Fatalf("NextClass at %v = %+v: not a class today that is still on", now, it)
+		}
+		for _, o := range open {
+			if o.At.Before(it.At) {
+				t.Fatalf("NextClass at %v = %+v, but %+v starts earlier and hasn't ended", now, it, o)
+			}
+		}
+	})
+}
+
+// Law M7: NextDue returns a task or assignment that isn't done and is due
+// at or after now, and nothing else like that is due before it.
+func FuzzNextDue(f *testing.F) {
+	fuzzHomeSeeds(f)
+	f.Fuzz(func(t *testing.T, nowSec int64, raw []byte) {
+		const span = int64(1) << 33
+		now := time.Unix(nowSec%span, 0)
+		d := fuzzHomeData(now, raw)
+		it, ok := d.NextDue(now)
+
+		var open []time.Time
+		for _, a := range d.Assignments {
+			if !a.Done() && a.DueAt != nil && !a.DueAt.Before(now) {
+				open = append(open, *a.DueAt)
+			}
+		}
+		for _, tk := range d.Tasks {
+			if !TaskDone(tk, now) && tk.DueAt != nil && !tk.DueAt.Before(now) {
+				open = append(open, *tk.DueAt)
+			}
+		}
+		if !ok {
+			if len(open) > 0 {
+				t.Fatalf("NextDue found nothing at %v, but something is due %v", now, open[0])
+			}
+			return
+		}
+		switch it.Kind {
+		case ItemAssignment:
+			if d.Assignments[it.Index].Done() {
+				t.Fatalf("NextDue returned submitted assignment %+v", d.Assignments[it.Index])
+			}
+		case ItemTask:
+			if TaskDone(d.Tasks[it.Index], now) {
+				t.Fatalf("NextDue returned done task %+v", d.Tasks[it.Index])
+			}
+		default:
+			t.Fatalf("NextDue returned kind %q", it.Kind)
+		}
+		if it.DueAt == nil || it.DueAt.Before(now) {
+			t.Fatalf("NextDue at %v returned %+v, not due at or after now", now, it)
+		}
+		for _, due := range open {
+			if due.Before(*it.DueAt) {
+				t.Fatalf("NextDue at %v returned one due %v, but something is due %v", now, it.DueAt, due)
+			}
+		}
+	})
+}

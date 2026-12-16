@@ -19,7 +19,7 @@ import (
 )
 
 func SchedulePage(app *tview.Application, data *model.AppData, returnTo func()) tview.Primitive {
-	return DayPage(app, data, time.Now(), "MAIN", returnTo)
+	return DayPage(app, data, time.Now(), "HOME", returnTo)
 }
 
 // DayPage shows one day's agenda: class meetings, assignments due and
@@ -177,7 +177,7 @@ func DayPage(app *tview.Application, data *model.AppData, day time.Time, returnL
 		hint := "edit them from Courses (m)"
 		if it.Kind == model.ItemAssignment {
 			what = "Assignments"
-			hint = "manage them from Assignments (a on the dashboard)"
+			hint = "manage them from Assignments (a on Home)"
 		}
 		setStatus(theme.TagYellow + what + " can't be " + verb + " here; " + hint + "." + theme.TagReset)
 		return false

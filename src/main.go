@@ -38,25 +38,27 @@ func main() {
 	// Create new TUI Application
 	app := tview.NewApplication()
 
-	// Grab dashboard widgets
-	mainWidgets, flex, syncStatus := widgets.BuildMainWidgets(data)
+	// Pages: Home and the sections in the nav bar (US-41)
+	router := widgets.NewRouter(app, data)
+	app.SetInputCapture(router.Capture)
+	syncStatus := router.Status()
 	syncStatus.SetConfigured(canvasCfg.HasCredentials())
 	if needsReconnect {
 		syncStatus.NeedsReconnect()
 	}
 
-	// Keep "synced 3m ago" and the Today panel current while VIO stays open
+	// Keep "synced 3m ago", the Today strip and the Now list current while VIO stays open
 	go func() {
 		for range time.Tick(30 * time.Second) {
 			app.QueueUpdateDraw(func() {
 				syncStatus.Refresh()
-				widgets.RefreshMainWidgets(mainWidgets, data)
+				router.Refresh()
 			})
 		}
 	}()
 
 	var mu sync.Mutex
-	lastSyncStatus := "Canvas sync is optional. Press [white::b]c[::-] from the dashboard to configure it."
+	lastSyncStatus := "Canvas sync is optional. Press [white::b]c[::-] on Home to configure it."
 	if needsReconnect {
 		if unreadable.TokenOnly {
 			lastSyncStatus = "[yellow]Your saved Canvas API key can't be read on this computer[-] (the user or host name may have changed).\nEnter your API key again and press Save to reconnect."
@@ -66,9 +68,7 @@ func main() {
 	}
 	var stopPolling chan struct{}
 
-	refreshDashboard := func() {
-		widgets.RefreshMainWidgets(mainWidgets, data)
-	}
+	refreshHome := router.Refresh
 
 	syncNow := func() {
 		cfg := canvasCfg
@@ -110,11 +110,11 @@ func main() {
 
 				if err := store.SaveAppData(*data); err != nil {
 					lastSyncStatus = fmt.Sprintf("[yellow]Canvas synced, but saving cache failed:[-] %v", err)
-					refreshDashboard()
+					refreshHome()
 					return
 				}
 
-				refreshDashboard()
+				refreshHome()
 				lastSyncStatus = fmt.Sprintf("[green]Canvas synced[-] %s", time.Now().Format("3:04 PM"))
 			})
 		}()
@@ -148,12 +148,9 @@ func main() {
 		}(stopPolling)
 	}
 
-	showDashboard := func() {
-		app.SetRoot(flex, true).SetFocus(flex)
+	showHome := func() {
+		router.Show(widgets.SectionHome)
 	}
-
-	// Choose screen to display (subject to change with widget-click-selection
-	openScreen := widgets.ScreenRouter(app, mainWidgets, flex, data)
 
 	var openCanvasSettings func()
 	openCanvasSettings = func() {
@@ -177,18 +174,17 @@ func main() {
 				mu.Unlock()
 
 				startPolling()
-				showDashboard()
+				showHome()
 			},
 			func() {
-				showDashboard()
+				showHome()
 			},
 		)
 
 		app.SetRoot(page, true).SetFocus(page)
 	}
 
-	// Handle navigation around widgets on main page
-	widgets.HandleNavigation(flex, mainWidgets, openScreen, openCanvasSettings, app.Stop)
+	router.SetCanvasSettings(openCanvasSettings)
 
 	if !cfgExists {
 		modal := tview.NewModal().
@@ -199,12 +195,12 @@ func main() {
 					openCanvasSettings()
 					return
 				}
-				showDashboard()
+				showHome()
 			})
 
 		app.SetRoot(modal, true)
 	} else {
-		showDashboard()
+		showHome()
 		// With an unreadable token there's nothing to poll with, and starting
 		// would replace the "needs reconnecting" status
 		if !needsReconnect {
@@ -212,7 +208,7 @@ func main() {
 		}
 	}
 
-	// Start program (the root was set above: the Canvas prompt on first run, else the dashboard)
+	// Start program (the root was set above: the Canvas prompt on first run, else Home)
 	if err := app.Run(); err != nil {
 		panic(err)
 	}
