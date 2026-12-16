@@ -10,7 +10,7 @@ import (
 	"github.com/rivo/tview"
 )
 
-// SyncStatus is the one-line Canvas sync indicator in the dashboard header:
+// SyncStatus is the one-line Canvas sync indicator at the right of the nav bar:
 // "not set up", "needs reconnecting", "syncing…", "synced 3m ago", "offline"
 // or "sync failed".
 // Call its methods on the UI goroutine (inside app.QueueUpdateDraw when
@@ -28,7 +28,7 @@ func newSyncStatus() *SyncStatus {
 	s := &SyncStatus{
 		view: tview.NewTextView().
 			SetDynamicColors(true).
-			SetTextAlign(tview.AlignCenter),
+			SetTextAlign(tview.AlignRight),
 	}
 	s.Refresh()
 	return s

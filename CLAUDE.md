@@ -4,7 +4,7 @@ Standing rules and current decisions for Claude working in VIO-TUI (planning and
 
 ## Project
 
-VIO-TUI is a keyboard-driven terminal app (Go + [tview](https://github.com/rivo/tview)/tcell) for students: dashboard panes (Calendar, Courses, Tasks, Today, Notes), a calendar week view with class meeting times, tasks, assignments, and optional Canvas LMS sync.
+VIO-TUI is a keyboard-driven terminal app (Go + [tview](https://github.com/rivo/tview)/tcell) for students: a Home page with a Now list of tasks and assignments and a section nav (Home, Tasks, School, Applications, Orgs, Misc), a calendar week view with class meeting times, tasks, assignments, notes, and optional Canvas LMS sync.
 
 ## Hard rules (never break these)
 
@@ -53,6 +53,7 @@ The full log with dates and reasons is in [docs/decisions.md](docs/decisions.md)
 - **Task priority is optional per task** (US-22). A task with no priority is valid and must sort predictably.
 - **Canvas sync** replaces the Canvas assignment list but keeps manual assignments (`Assignment.Manual`), the user's course fields (location, meetings, notes), and the live task and note lists.
 - **VIO is a personal project.** Homebrew / release packaging (US-34) is dropped: don't add GoReleaser, a tap, or release workflows. The OS keychain (US-35) and Canvas OAuth (US-36) are dropped too.
+- **Keyboard only.** VIO has no mouse support and won't get any: strips and labels name their key. Home's Now list holds tasks in the Now bucket plus unsubmitted assignments due from midnight 14 days ago to the end of the 7th day ahead; `x` / `u` / `z` work on tasks only (US-41).
 - **Data safety:** write app files only through `store.writeFileAtomic`, never `os.WriteFile`. Model changes usually need matching changes in `store.normalizeAppData`.
 - **Canvas token:** stored encrypted in `config.json`. Never log, print, or put it in test fixtures or error messages.
 - **Dependencies:** ask before adding any new module to `go.mod`.
@@ -66,7 +67,7 @@ Architecture details: [docs/architecture.md](docs/architecture.md). Read the sec
 - `src/internal/store`: `data.json` / `config.json` persistence, normalization, atomic saves
 - `src/internal/canvas`: Canvas REST client and sync/merge
 - `src/internal/dates`: plain-language date parsing for forms
-- `src/internal/widgets`: dashboard panes, navigation keys, screen router
+- `src/internal/widgets`: Home page, shared page frame, nav keys (`1`–`6`) and page router
 - `src/internal/views/<feature>`: full-screen pages
 - `src/internal/theme`: colors and borders (use `theme.Tag*` constants)
 - `docs/*.rst`: package reference docs

@@ -13,6 +13,18 @@ Affects: <packages, laws, files>
 
 ---
 
+## 2026-12-15 · US-41 · Home's Now list includes assignments
+Decision:
+- Home replaces the five-pane dashboard. Its hero is the Now list: tasks in the Now bucket **and** assignments not yet submitted that are due from midnight 14 days ago to the end of the 7th day ahead (local calendar days, as in the task buckets). Undated assignments stay off Home and list on the Assignments page as "no due date yet". Older missing or overdue assignments are counted under the list, pointing to `a`.
+- Groups are by course (in course order, "No course" last) until categories arrive in US-40.
+- `x`, `u` and `z` work on tasks only. On an assignment they show "Assignments can't be checked off or snoozed here" and change nothing; Canvas assignments stay read-only, and assignments can't be snoozed.
+- The Next due strip shows the item's name and time, not its course: the name usually says the course.
+- Keys `1`–`6` open Home, Tasks, School, Applications, Orgs and Misc (Notes) from any page the router opened, except while typing or with a form or pop-up on screen. `3` opens a temporary School hub until US-42; `4` and `5` show a one-line message until US-43 / US-44. `+` opens the existing task form until US-40's add bar.
+- The muted text color changes from `#565f89` to `#8089b3`, which stays readable on transparent terminal backgrounds.
+- VIO is keyboard-only, now and later: no mouse support will be added. The strips are labels for their keys, not click targets.
+Why: With the real data, every to-do was a Canvas assignment and every task was done, so a tasks-only Now list showed nothing while six assignments needed attention. 14 days back catches recent misses that might still be turned in without listing the whole semester. `#565f89` measured about 2.9:1 against the dark background.
+Affects: `internal/model` (home.go), `internal/widgets` (frame, home, school, router; dashboard removed), `internal/theme`, `main.go`, `CLAUDE.md`; laws B6, B7, M6, M7
+
 ## 2026-12-15 · (health) · macOS checks move to a weekly workflow
 Decision: CI (`ci.yml`) runs Linux and Windows only, on every push and PR. The macOS checks (gofmt, vet, build, test) move to `.github/workflows/macos.yml`, run Mondays at 09:47 UTC and on demand. A failed run opens a "macOS check failed" issue, or comments on the open one, saying to re-run when no runner was assigned. Replaces the macOS part of the 2026-12-14 "Go 1.26, macOS CI on main only" entry.
 Why: Running macOS only on pushes to `main` still turned `main` red: the merges of PRs #12 and #14 failed because GitHub never assigned a macOS runner, with no test failing. VIO is developed and tested on a Mac every session, so a weekly macOS check loses little.

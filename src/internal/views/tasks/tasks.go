@@ -29,7 +29,7 @@ func TasksPage(app *tview.Application, data *model.AppData, returnTo func()) tvi
 	quitText := tview.NewTextView().
 		SetDynamicColors(true).
 		SetTextAlign(tview.AlignCenter).
-		SetText("[white::b][ ESC ] To RETURN TO MAIN")
+		SetText("[white::b][ ESC ] To RETURN TO HOME")
 
 	quit := tview.NewFlex().
 		SetDirection(tview.FlexRow).

@@ -53,6 +53,10 @@ A law is a rule that must hold for every input, checked by a fuzz target. Give e
 | B3 | A task snoozed until a day after today is never in Now | `FuzzBucket`, `TestBucketRulesUS38` |
 | B4 | A daily task checked off is not in Now for the rest of that day, and is in Now all of the next day, including DST change days | `FuzzBucket`, `TestRepeatOnDSTChangeDaysUS39` |
 | B5 | A weekly task checked off stays out of Now until the Monday after, and is in Now from that Monday's midnight | `FuzzBucket`, `TestRepeatOnDSTChangeDaysUS39` |
+| B6 | The Now list holds exactly the tasks in the Now bucket plus every unsubmitted assignment in the Now window, each once, grouped in course order ("no course" last) and by due date inside a group; its order doesn't depend on the order things are saved in | `FuzzNowList`, `TestNowListGroupsAndOrderUS41` |
+| B7 | A submitted, undated or out-of-window assignment is never in the Now list; the window runs from midnight 14 days back to midnight after the 7th day ahead, also across DST changes | `FuzzNowList`, `TestAssignmentNowWindowUS41`, `TestAssignmentNowWindowOnDSTChangesUS41` |
+| M6 | `NextClass` never returns a class that has ended, and no other class today that hasn't ended starts before it | `FuzzNextClass`, `TestNextClassUS41` |
+| M7 | `NextDue` returns a task or assignment that isn't done and is due at or after now, with nothing like that due before it | `FuzzNextDue`, `TestNextDueUS41` |
 | C1 | Reading a `Link` header never panics, and the next URL comes from inside it | `FuzzNextLink` |
 | C2 | Merging keeps Canvas's course list and order, and each course keeps the user's room, meetings and notes | `FuzzMergeCourses` |
 

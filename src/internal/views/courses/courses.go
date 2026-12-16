@@ -26,7 +26,7 @@ func CoursesPage(app *tview.Application, data *model.AppData, returnTo func()) t
 	quitText := tview.NewTextView().
 		SetDynamicColors(true).
 		SetTextAlign(tview.AlignCenter).
-		SetText("[white::b][ ESC ] To RETURN TO MAIN")
+		SetText("[white::b][ ESC ] To RETURN TO SCHOOL")
 
 	quit := tview.NewFlex().
 		SetDirection(tview.FlexRow).
