@@ -80,28 +80,8 @@ func (d *AppData) NowList(now time.Time) []NowGroup {
 		})
 	}
 
-	noCourse := len(d.Courses)
-	rank := func(it NowItem) int {
-		if it.CourseIndex < 0 {
-			return noCourse
-		}
-		return it.CourseIndex
-	}
-	sort.SliceStable(items, func(i, j int) bool {
-		if ri, rj := rank(items[i]), rank(items[j]); ri != rj {
-			return ri < rj
-		}
-		return nowItemLess(items[i], items[j])
-	})
-
-	var groups []NowGroup
-	for _, it := range items {
-		if n := len(groups); n == 0 || groups[n-1].CourseIndex != it.CourseIndex {
-			groups = append(groups, NowGroup{CourseIndex: it.CourseIndex})
-		}
-		groups[len(groups)-1].Items = append(groups[len(groups)-1].Items, it)
-	}
-	return groups
+	sort.SliceStable(items, func(i, j int) bool { return nowItemLess(items[i], items[j]) })
+	return d.GroupByCourse(items)
 }
 
 // nowItemLess orders items by due date (undated last), then title, kind

@@ -361,6 +361,112 @@ func FuzzNowList(f *testing.F) {
 	})
 }
 
+// Law B8: the Tasks page's four bucket lists together hold every task
+// exactly once, each in the bucket Bucket gives it, ordered by due date
+// (undated last), then title and ID; reversing the saved order of tasks
+// doesn't change any list.
+// Law B9: grouping a bucket list by course keeps every item once, puts
+// groups in course order with "no course" last and none empty, puts each
+// item in its own course's group and keeps the due-date order inside a
+// group.
+func FuzzBucketTasks(f *testing.F) {
+	fuzzHomeSeeds(f)
+	f.Fuzz(func(t *testing.T, nowSec int64, raw []byte) {
+		const span = int64(1) << 33
+		now := time.Unix(nowSec%span, 0)
+		d := fuzzHomeData(now, raw)
+
+		rev := AppData{Courses: d.Courses}
+		for i := len(d.Tasks) - 1; i >= 0; i-- {
+			rev.Tasks = append(rev.Tasks, d.Tasks[i])
+		}
+
+		seen := map[string]int{}
+		total := 0
+		for _, b := range Buckets {
+			items := d.BucketTasks(b, now)
+			ids := make([]string, 0, len(items))
+			for j, it := range items {
+				// Law B8: only tasks, each in the bucket Bucket gives it
+				if it.Kind != ItemTask || it.Index < 0 || it.Index >= len(d.Tasks) || d.Tasks[it.Index].ID != it.ID {
+					t.Fatalf("bucket %s item %+v doesn't point at its task", b, it)
+				}
+				if got := Bucket(d.Tasks[it.Index], now); got != b {
+					t.Fatalf("task %+v is listed in %s but its bucket is %s", d.Tasks[it.Index], b, got)
+				}
+				// Law B8: due date order
+				if j > 0 && nowItemLess(it, items[j-1]) {
+					t.Fatalf("bucket %s out of order: %+v", b, items)
+				}
+				seen[it.ID]++
+				ids = append(ids, it.ID)
+			}
+			total += len(items)
+
+			// Law B8: saved order doesn't matter
+			var revIDs []string
+			for _, it := range rev.BucketTasks(b, now) {
+				revIDs = append(revIDs, it.ID)
+			}
+			if len(ids) != len(revIDs) || (len(ids) > 0 && !reflect.DeepEqual(ids, revIDs)) {
+				t.Fatalf("bucket %s order depends on saved order:\n %v\n %v", b, ids, revIDs)
+			}
+
+			// Law B9: grouping keeps every item once, in course order, sorted inside
+			groups := d.GroupByCourse(items)
+			var flat []NowItem
+			lastRank := -1
+			for _, g := range groups {
+				rank := g.CourseIndex
+				if rank < 0 {
+					rank = len(d.Courses)
+				}
+				if rank <= lastRank || len(g.Items) == 0 {
+					t.Fatalf("bucket %s groups out of course order or empty: %+v", b, groups)
+				}
+				lastRank = rank
+				for j, it := range g.Items {
+					if it.CourseIndex != g.CourseIndex {
+						t.Fatalf("item %+v in group for course %d", it, g.CourseIndex)
+					}
+					if j > 0 && nowItemLess(it, g.Items[j-1]) {
+						t.Fatalf("bucket %s group %d out of order: %+v", b, g.CourseIndex, g.Items)
+					}
+				}
+				flat = append(flat, g.Items...)
+			}
+			if len(flat) != len(items) {
+				t.Fatalf("bucket %s: grouping has %d items, want %d", b, len(flat), len(items))
+			}
+			inGroups := map[string]int{}
+			for _, it := range flat {
+				inGroups[it.ID]++
+			}
+			for _, it := range items {
+				if inGroups[it.ID] != 1 {
+					t.Fatalf("bucket %s: task %s is in the groups %d times", b, it.ID, inGroups[it.ID])
+				}
+			}
+		}
+
+		// Law B8: every task exactly once across the four buckets
+		if total != len(d.Tasks) {
+			t.Fatalf("bucket lists hold %d tasks, want %d", total, len(d.Tasks))
+		}
+		for _, tk := range d.Tasks {
+			if seen[tk.ID] != 1 {
+				t.Fatalf("task %+v is listed %d times", tk, seen[tk.ID])
+			}
+		}
+		counts := d.BucketCounts(now)
+		for _, b := range Buckets {
+			if n := len(d.BucketTasks(b, now)); n != counts[b] {
+				t.Fatalf("bucket %s lists %d tasks but BucketCounts says %d", b, n, counts[b])
+			}
+		}
+	})
+}
+
 // Law M6: NextClass never returns a class that has already ended, and no
 // other class today that hasn't ended starts before the one it returns.
 func FuzzNextClass(f *testing.F) {

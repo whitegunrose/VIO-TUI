@@ -32,6 +32,7 @@ jobs:
           - model FuzzAgendaOrder
           - model FuzzBucket
           - model FuzzNowList
+          - model FuzzBucketTasks
           - model FuzzNextClass
           - model FuzzNextDue
           - store FuzzNormalize
