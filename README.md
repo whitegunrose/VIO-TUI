@@ -184,16 +184,16 @@ A line under the list counts older missing or overdue assignments; press `a` to 
 | `c`             | Canvas settings                                          |
 | `q`             | Quit VIO                                                 |
 
-Canvas assignments are read-only in VIO: `x`, `u` and `z` on one just show a short message.
+Canvas assignments are read-only in VIO apart from your own notes on them (`e`, see [Priority and your notes](#priority-and-your-notes)): `x`, `u` and `z` on one just show a short message.
 
 ### Tasks page
 
-`2` opens the Tasks page on **Now**. `Tab` moves to **Later** (snoozed, done for this period, or due after the next 7 days), **Brain Dump** (no due date) and **Archive** (finished one-off tasks), then back to Now; each shows its count. `g` switches every bucket between **by due date** and **grouped by course**; VIO starts in due-date order each time. Assignments stay on Home and the Assignments page.
+`2` opens the Tasks page on **Now**. `Tab` moves to **Later** (snoozed, done for this period, or due after the next 7 days), **Brain Dump** (no due date) and **Archive** (finished one-off tasks), then back to Now; each shows its count. Inside a bucket, tasks are ordered by **priority** (high, medium, low, none), then due date. `g` switches every bucket between that order and **grouped by course** (the same order inside each course); VIO starts ungrouped each time. Assignments stay on Home and the Assignments page.
 
 | Key             | Action                                                   |
 |-----------------|----------------------------------------------------------|
 | `Tab`           | Next bucket: Now, Later, Brain Dump, Archive             |
-| `g`             | Order by due date / group by course                      |
+| `g`             | Order by priority and due date / group by course         |
 | `↑` / `↓`, `j` / `k` | Move through the list                               |
 | `Enter`         | Open the selected task                                   |
 | `x` / `u` / `z` | Done / undo done / snooze                                |
@@ -209,12 +209,23 @@ Canvas assignments are read-only in VIO: `x`, `u` and `z` on one just show a sho
 | `↑` / `↓`       | *(Calendar)* Previous / next week              |
 | `p` / `n`       | *(Calendar)* Previous / next week or month     |
 | `Enter`         | Open the selected item's detail page           |
-| `+` / `e` / `-` | Add / edit / remove (tasks, manual assignments) |
+| `+` / `e` / `-` | Add / edit / remove (tasks, manual assignments); `e` on a Canvas assignment edits your notes on it |
 | `x`             | Mark a task done / not done; a daily or weekly task is checked off for today or this week |
 | `u`             | Undo a daily or weekly task's check-off        |
 | `z`             | Snooze a task until tomorrow / un-snooze it    |
 | `←` / `→`       | *(Day schedule)* Previous / next day           |
 | `s`             | *(Assignments)* Show / hide submitted          |
+
+### Priority and your notes
+
+Tasks have an optional **Priority** (none, low, medium or high) in the task form. Assignments get theirs, plus a few fields of your own, from `e` on the assignment (on its page, the Assignments page or Home):
+
+- **Priority**: none, low, medium or high
+- **Started**: shows a `▶ started` badge; it doesn't change the assignment's state or group
+- **Estimate**: how long it'll take, like `2h`, `+2h`, `in 2 hours`, `1.5h` or `45m`
+- **Your note**: anything you want to remember
+
+A Canvas assignment's own fields stay read-only; these are stored apart from them, so a Canvas sync never erases them. If an assignment disappears from Canvas, your notes on it are kept for 30 days in case it comes back. Lists show priority as `!!!` (high), `!!` (medium) or `!` (low) after the title, and no mark when there is none. On the Assignments page, each group is ordered by priority, then due date; the Tasks page does the same in each bucket. Home's Now list stays in due-date order.
 
 A task's **Repeats** field makes it daily or weekly: it never completes, and comes back the next day (daily) or the next Monday (weekly) after you check it off. Its due date is optional.
 

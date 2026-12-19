@@ -7,7 +7,6 @@ import (
 	"VIO/internal/theme"
 	"fmt"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -78,8 +77,8 @@ func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func(
 		if showDone {
 			toggle = "hide submitted"
 		}
-		return theme.KeyHints("enter", "open", "+", "add", "e", "edit", "-", "remove", "s", toggle, "j/k", "move") +
-			"\n" + theme.TagMuted + "Canvas assignments are read-only; + adds your own." + theme.TagReset
+		return theme.KeyHints("enter", "open", "+", "add", "e", "edit / your notes", "-", "remove", "s", toggle, "j/k", "move") +
+			"\n" + theme.TagMuted + "Canvas assignments are read-only apart from your notes; + adds your own." + theme.TagReset
 	}
 	footer := tview.NewTextView().
 		SetTextAlign(tview.AlignCenter).
@@ -153,28 +152,24 @@ func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func(
 		return true
 	}
 
+	// openForm is + (index < 0) and e: the full form for a manual
+	// assignment, or the user's notes on a Canvas one (US-22)
 	openForm := func(index int) {
-		a := model.Assignment{Manual: true}
-		formTitle := "New assignment"
+		id := ""
 		if index >= 0 {
-			a = data.Assignments[index]
-			formTitle = "Edit assignment"
-		}
-		if len(data.Courses) == 0 {
+			id = data.Assignments[index].ID
+		} else if len(data.Courses) == 0 {
 			setStatus(theme.TagYellow + "Add a course first: assignments belong to a course." + theme.TagReset)
 			return
 		}
-		form := AssignmentForm(data, a, formTitle, func(saved model.Assignment) {
-			if index >= 0 {
-				data.Assignments[index] = saved
-			} else {
-				data.Assignments = append(data.Assignments, saved)
-			}
+		form := EditForm(data, id, func(savedID string) {
 			persist()
-			render(saved.ID)
+			render(savedID)
 			showPage()
 		}, showPage)
-		app.SetRoot(form, true).SetFocus(form)
+		if form != nil {
+			app.SetRoot(form, true).SetFocus(form)
+		}
 	}
 
 	readOnly := func(index int) bool {
@@ -182,7 +177,7 @@ func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func(
 			return false
 		}
 		setStatus(theme.TagYellow + "\"" + tview.Escape(data.Assignments[index].Name) +
-			"\" comes from Canvas, so it can't be changed here." + theme.TagReset)
+			"\" comes from Canvas, so it can't be deleted here." + theme.TagReset)
 		return true
 	}
 
@@ -192,7 +187,7 @@ func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func(
 			AddButtons([]string{"Delete", "Cancel"}).
 			SetDoneFunc(func(_ int, label string) {
 				if label == "Delete" {
-					data.Assignments = slices.Delete(data.Assignments, index, index+1)
+					data.DeleteAssignment(index)
 					persist()
 					render("")
 				}
@@ -208,13 +203,14 @@ func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func(
 			i := slices.IndexFunc(data.Assignments, func(a model.Assignment) bool { return a.ID == id })
 			switch {
 			case action == "edit" && i >= 0:
-				form := AssignmentForm(data, data.Assignments[i], "Edit assignment", func(saved model.Assignment) {
-					data.Assignments[i] = saved
+				form := EditForm(data, id, func(savedID string) {
 					persist()
-					render(saved.ID)
+					render(savedID)
 					showPage()
 				}, func() { app.SetRoot(detailPage, true).SetFocus(detailPage) })
-				app.SetRoot(form, true).SetFocus(form)
+				if form != nil {
+					app.SetRoot(form, true).SetFocus(form)
+				}
 			case action == "delete" && i >= 0:
 				confirmDelete(i)
 			default:
@@ -245,7 +241,7 @@ func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func(
 				openForm(-1)
 				return nil
 			case 'e', 'E':
-				if i := selected(); i >= 0 && !readOnly(i) {
+				if i := selected(); i >= 0 {
 					openForm(i)
 				}
 				return nil
@@ -286,32 +282,8 @@ func firstSelectable(rowIDs []string, start, dir int) int {
 // row ("" for heading and placeholder rows).
 func fillAssignments(list *tview.List, data *model.AppData, showDone bool) []string {
 	now := time.Now()
-	var attention, upcoming, done []int
-	for i, a := range data.Assignments {
-		switch {
-		case a.Done():
-			done = append(done, i)
-		case a.NeedsAttention(now):
-			attention = append(attention, i)
-		default: // includes undated assignments, which byDue sorts last
-			upcoming = append(upcoming, i)
-		}
-	}
-	byDue := func(idx []int, newestFirst bool) {
-		sort.SliceStable(idx, func(x, y int) bool {
-			a, b := data.Assignments[idx[x]].DueAt, data.Assignments[idx[y]].DueAt
-			if a == nil || b == nil {
-				return b == nil && a != nil
-			}
-			if newestFirst {
-				return a.After(*b)
-			}
-			return a.Before(*b)
-		})
-	}
-	byDue(attention, false)
-	byDue(upcoming, false)
-	byDue(done, true)
+	// Priority, then due date inside each group (US-22); undated last
+	attention, upcoming, done := data.AssignmentGroups(now)
 
 	list.Clear()
 	var ids []string
@@ -368,6 +340,9 @@ func assignmentRow(data *model.AppData, a model.Assignment, now time.Time) (stri
 	main := "  " + color + "▌ " + theme.TagReset + name
 	if badge := StateBadge(a.State(now)); badge != "" {
 		main += "  " + badge
+	}
+	if badges := MetaBadges(data.Meta(a.ID)); badges != "" {
+		main += "  " + badges
 	}
 	if a.Manual {
 		main += theme.TagMuted + "  · manual" + theme.TagReset

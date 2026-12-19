@@ -107,3 +107,40 @@ func abs(n int) int {
 func daysIn(y int, m time.Month) int {
 	return time.Date(y, m+1, 0, 0, 0, 0, 0, time.UTC).Day()
 }
+
+// Law D6: ParseDuration never panics, and a result is a whole number of
+// minutes from 0 to 999 hours. Whole hours typed as "Nh" read as N*60.
+// Law D7: what FormatDuration writes, ParseDuration reads back unchanged.
+func FuzzDuration(f *testing.F) {
+	for _, s := range []string{
+		"2h", "+2h", "in 2 hours", "1.5h", "45m", "in 45 minutes", ".5h", "90 min",
+		"", "2", "h", "-2h", "1.5.5h", "999h", "1000h", "999.99h", "59941m",
+		"99999999999999999999h", "in2h", "+ 3 hrs", "0h", "0.004h",
+	} {
+		f.Add(s, 0)
+	}
+	f.Add("", 90)
+	f.Add("", 59940)
+	f.Fuzz(func(t *testing.T, s string, n int) {
+		got, err := ParseDuration(s)
+		if err == nil && (got < 0 || got > MaxDurationMinutes) {
+			t.Fatalf("ParseDuration(%q) = %d, outside 0 to %d", s, got, MaxDurationMinutes)
+		}
+		// Law D6: whole hours
+		h := n % 1000
+		if h < 0 {
+			h = -h
+		}
+		if got, err := ParseDuration(fmt.Sprintf("%dh", h)); err != nil || got != h*60 {
+			t.Fatalf("ParseDuration(%dh) = %d, %v; want %d", h, got, err, h*60)
+		}
+		// Law D7: round trip
+		m := n % (MaxDurationMinutes + 1)
+		if m < 0 {
+			m = -m
+		}
+		if got, err := ParseDuration(FormatDuration(m)); err != nil || got != m {
+			t.Fatalf("FormatDuration(%d) = %q reads back as %d, %v", m, FormatDuration(m), got, err)
+		}
+	})
+}

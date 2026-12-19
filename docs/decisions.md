@@ -13,6 +13,15 @@ Affects: <packages, laws, files>
 
 ---
 
+## 2026-12-18 · US-22 · Priority order after the Tasks page rework
+Decision:
+- The 2026-11-20 rule "priority, then due date inside each Tasks column" now applies to the Tasks page's buckets (US-46): inside every bucket, and inside each course group when `g` groups them, tasks sort by priority (high, medium, low, none), then due date. Laws B8 and B9 say so; the order strip reads "by priority, due" / "by course".
+- Home's Now list keeps due-date order inside each course group (law B6 unchanged); its rows show the priority and `▶ started` badges.
+- `e` on any assignment opens its form: the full form (Canvas-style fields plus your notes) for a manual one, the notes form (priority, started, estimate, note) for a Canvas one, on the assignment page, the Assignments page and Home. Deleting a manual assignment deletes its notes; Canvas assignments still can't be deleted.
+- The user's assignment fields live in `AppData.AssignmentMeta`, keyed by `Assignment.ID`; `canvas.ReconcileMeta` runs in `main.go` next to `KeepManual`, only after a successful sync (law C3).
+Why: Asked while building US-22: the plan was written before US-46 replaced the Tasks columns, and it didn't mention Home.
+Affects: `internal/model` (priority.go, tasklist.go), `internal/store` (normalize; law S8), `internal/canvas` (`ReconcileMeta`), `internal/dates` (`ParseDuration`; laws D6, D7), assignments and tasks views, `internal/widgets`, `main.go`; laws B8, B9 changed, M8 added
+
 ## 2026-12-18 · US-46 · Tasks page by bucket
 Decision:
 - Key `2` opens the Tasks page on Now. `Tab` cycles Now, Later, Brain Dump, Archive, each with its count; the three status columns (in progress / overdue / complete) are gone.

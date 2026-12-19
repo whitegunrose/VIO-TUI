@@ -279,3 +279,37 @@ func KeepManual(synced, local []model.Assignment) []model.Assignment {
 	}
 	return out
 }
+
+// orphanDays is how long the user's fields for an assignment that left
+// Canvas are kept, in case it comes back (US-22).
+const orphanDays = 30
+
+// ReconcileMeta brings the user's assignment fields up to date after a
+// successful Canvas sync. present is the full assignment list after the
+// sync (Canvas and manual). An entry whose assignment is present loses
+// any orphan stamp; one whose assignment is gone is stamped with now, or
+// keeps its earlier stamp; one stamped 30 days or more before now is
+// dropped. It returns a new map and leaves meta as it was.
+func ReconcileMeta(meta map[string]model.AssignmentMeta, present []model.Assignment, now time.Time) map[string]model.AssignmentMeta {
+	ids := make(map[string]bool, len(present))
+	for _, a := range present {
+		ids[a.ID] = true
+	}
+	var out map[string]model.AssignmentMeta
+	for id, m := range meta {
+		switch {
+		case ids[id]:
+			m.OrphanedAt = nil
+		case m.OrphanedAt == nil:
+			stamp := now
+			m.OrphanedAt = &stamp
+		case !now.Before(m.OrphanedAt.AddDate(0, 0, orphanDays)):
+			continue
+		}
+		if out == nil {
+			out = make(map[string]model.AssignmentMeta, len(meta))
+		}
+		out[id] = m
+	}
+	return out
+}

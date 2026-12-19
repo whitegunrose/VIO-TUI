@@ -137,6 +137,7 @@ Task
        Cadence     string     `json:"cadence,omitempty"`
        LastDone    *time.Time `json:"last_done,omitempty"`
        SnoozeUntil *time.Time `json:"snooze_until,omitempty"`
+       Priority    string     `json:"priority,omitempty"`
    }
 
 Represents a user-created task or reminder.
@@ -152,6 +153,8 @@ Common statuses:
 ``DueAt`` stores both date and time. A one-off task can become overdue automatically after its due time passes; a daily or weekly task never does. ``DueAt`` is optional: an undated task stays undated.
 
 ``Cadence`` is ``daily``, ``weekly`` or empty (a one-off task). ``LastDone`` is when a daily or weekly task was last done, and ``SnoozeUntil`` keeps a task out of Now until that day. All three are optional.
+
+``Priority`` is ``low``, ``medium``, ``high`` or empty (none, the default; US-22).
 
 Buckets
 ~~~~~~~
@@ -217,9 +220,36 @@ Tasks page (US-46)
    func (d *AppData) BucketTasks(b TaskBucket, now time.Time) []NowItem
    func (d *AppData) GroupByCourse(items []NowItem) []NowGroup
 
-``Buckets`` is the order ``Tab`` cycles through on the Tasks page. ``BucketTasks`` is every task whose bucket is ``b`` at ``now``, by due date (oldest first, undated last), then title and ID. ``GroupByCourse`` splits a list into one ``NowGroup`` per course in course order, "no course" (``CourseIndex`` -1) last, keeping the order inside each group and leaving out empty groups. ``NowList`` sorts its items the same way and groups them with ``GroupByCourse``.
+``Buckets`` is the order ``Tab`` cycles through on the Tasks page. ``BucketTasks`` is every task whose bucket is ``b`` at ``now``, by priority (high, medium, low, none; ``PriorityItemLess``), then due date (oldest first, undated last), then title and ID. ``GroupByCourse`` splits a list into one ``NowGroup`` per course in course order, "no course" (``CourseIndex`` -1) last, keeping the order inside each group and leaving out empty groups. ``NowList`` groups its items with ``GroupByCourse`` too, but orders them by due date only: Home leaves priority out of its order.
 
 Laws B8 and B9 in ``docs/testing.md``.
+
+Priority and the user's assignment fields (US-22)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: go
+
+   type AssignmentMeta struct {
+       Priority        string     `json:"priority,omitempty"`
+       Started         bool       `json:"started,omitempty"`
+       EstimateMinutes int        `json:"estimate_minutes,omitempty"`
+       Note            string     `json:"note,omitempty"`
+       OrphanedAt      *time.Time `json:"orphaned_at,omitempty"`
+   }
+
+   func NormalizePriority(p string) string
+   func PriorityRank(p string) int
+   func (m AssignmentMeta) Empty() bool
+   func (d *AppData) Meta(id string) AssignmentMeta
+   func (d *AppData) SetMeta(id string, m AssignmentMeta)
+   func (d *AppData) DeleteAssignment(i int)
+   func (d *AppData) AssignmentGroups(now time.Time) (attention, upcoming, done []int)
+
+``AppData.AssignmentMeta`` holds what the user adds to an assignment, keyed by ``Assignment.ID`` (``canvas-assignment-<CanvasID>`` for synced ones, so manual assignments use it too). It is stored apart from ``Assignments``, which Canvas sync replaces, so sync never erases it. ``OrphanedAt`` is set by ``canvas.ReconcileMeta`` when the assignment leaves Canvas; the entry is dropped 30 days later unless it comes back. ``Started`` is a badge only: it doesn't change the assignment's state or group.
+
+``NormalizePriority`` reads a stored priority ignoring case (anything unknown is none); ``PriorityRank`` orders high 3, medium 2, low 1, none 0. ``SetMeta`` stores an entry, or removes it when ``Empty``; ``DeleteAssignment`` removes an assignment and its entry. ``AssignmentGroups`` is the Assignments page's needs attention / upcoming / submitted groups, each ordered by priority, then due date (submitted newest first, undated last), then name and ID.
+
+Law M8 in ``docs/testing.md``.
 
 AppData
 ~~~~~~~
@@ -231,6 +261,9 @@ AppData
        Courses     []Course     `json:"courses"`
        Assignments []Assignment `json:"assignments"`
        Tasks       []Task       `json:"tasks"`
+       Notes       []Note       `json:"notes"`
+
+       AssignmentMeta map[string]AssignmentMeta `json:"assignment_meta,omitempty"`
    }
 
 The main data container for the app.

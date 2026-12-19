@@ -12,9 +12,10 @@ import (
 // through them with Tab.
 var Buckets = []TaskBucket{BucketNow, BucketLater, BucketBrainDump, BucketArchive}
 
-// BucketTasks is every task whose bucket is b at now, ordered by due
-// date (oldest first, undated last), then title and ID, so the order
-// doesn't depend on the order tasks are saved in.
+// BucketTasks is every task whose bucket is b at now, ordered by
+// priority (high, medium, low, none), then due date (oldest first,
+// undated last), then title and ID, so the order doesn't depend on the
+// order tasks are saved in (US-22).
 func (d *AppData) BucketTasks(b TaskBucket, now time.Time) []NowItem {
 	courseIndex := d.courseIndexes()
 	var items []NowItem
@@ -24,11 +25,20 @@ func (d *AppData) BucketTasks(b TaskBucket, now time.Time) []NowItem {
 		}
 		items = append(items, NowItem{
 			Kind: ItemTask, Index: i, CourseIndex: lookupCourse(courseIndex, t.CourseID),
-			ID: t.ID, Title: t.Title, DueAt: t.DueAt,
+			ID: t.ID, Title: t.Title, DueAt: t.DueAt, Priority: t.Priority,
 		})
 	}
-	sort.SliceStable(items, func(i, j int) bool { return nowItemLess(items[i], items[j]) })
+	sort.SliceStable(items, func(i, j int) bool { return PriorityItemLess(items[i], items[j]) })
 	return items
+}
+
+// PriorityItemLess orders items by priority (high first, none last), then
+// by due date (undated last), title, kind and ID.
+func PriorityItemLess(a, b NowItem) bool {
+	if ra, rb := PriorityRank(a.Priority), PriorityRank(b.Priority); ra != rb {
+		return ra > rb
+	}
+	return nowItemLess(a, b)
 }
 
 // GroupByCourse splits items into one group per course, in course order

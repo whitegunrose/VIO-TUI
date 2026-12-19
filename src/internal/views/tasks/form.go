@@ -51,6 +51,7 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 	courseField := tview.NewDropDown().SetLabel("Course").SetOptions(courseLabels, nil).SetCurrentOption(courseIndex)
 	dueField := tview.NewInputField().SetLabel("Due").SetText(dueText).SetFieldWidth(30).
 		SetPlaceholder("fri 5pm, tomorrow, +3d")
+	priorityField, priority := NewPriorityField(task.Priority)
 	repeatField := tview.NewDropDown().SetLabel("Repeats").SetOptions([]string{"One-off", "Daily", "Weekly"}, nil).SetCurrentOption(repeatIndex)
 	statusField := tview.NewDropDown().SetLabel("Status").SetOptions([]string{"In progress", "Complete"}, nil).SetCurrentOption(statusIndex)
 	descriptionField := tview.NewTextArea().SetLabel("Description").SetText(task.Description, false).SetSize(4, 40)
@@ -73,6 +74,7 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 		AddFormItem(titleField).
 		AddFormItem(courseField).
 		AddFormItem(dueField).
+		AddFormItem(priorityField).
 		AddFormItem(repeatField).
 		AddFormItem(statusField).
 		AddFormItem(descriptionField)
@@ -107,6 +109,7 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 		task.CourseID = courseIDs[course]
 		task.DueAt = due
 		task.Cadence = repeatValues[repeat]
+		task.Priority = priority()
 		task.Status = statusValues[status]
 		// A daily or weekly task resets itself instead of completing
 		if model.IsRecurring(task) {
@@ -121,7 +124,7 @@ func TaskForm(data *model.AppData, task model.Task, title string, onSave func(mo
 
 	theme.FramePanel(form.Box, strings.Trim(title, "[] "), true)
 
-	return CenterForm(form, 20, preview, errorText)
+	return CenterForm(form, 22, preview, errorText)
 }
 
 // sameTime reports whether two optional times are both unset or equal.

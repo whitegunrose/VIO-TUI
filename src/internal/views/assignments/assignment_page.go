@@ -15,8 +15,9 @@ import (
 	"github.com/rivo/tview"
 )
 
-// AssignmentDetailPage shows one assignment. done is called with "edit" or
-// "delete" when those keys are pressed on a manual assignment, or "" on Esc.
+// AssignmentDetailPage shows one assignment. done is called with "edit"
+// when e is pressed (EditForm opens the right form), "delete" when - is
+// pressed on a manual assignment, or "" on Esc.
 func AssignmentDetailPage(app *tview.Application, data *model.AppData, id string, done func(action string)) tview.Primitive {
 	i := slices.IndexFunc(data.Assignments, func(a model.Assignment) bool { return a.ID == id })
 	if i < 0 {
@@ -25,22 +26,22 @@ func AssignmentDetailPage(app *tview.Application, data *model.AppData, id string
 	}
 	a := data.Assignments[i]
 
-	hints := theme.KeyHints("j/k", "scroll", "esc", "back")
+	hints := theme.KeyHints("e", "your notes", "j/k", "scroll", "esc", "back")
 	if a.Manual {
 		hints = theme.KeyHints("e", "edit", "-", "delete", "j/k", "scroll", "esc", "back")
 	}
 
+	// e edits a manual assignment, or the user's notes on a Canvas one
 	onKey := func(r rune) bool {
-		if !a.Manual {
-			return false
-		}
 		switch r {
 		case 'e', 'E':
 			done("edit")
 			return true
 		case '-', 'd', 'D':
-			done("delete")
-			return true
+			if a.Manual {
+				done("delete")
+				return true
+			}
 		}
 		return false
 	}
@@ -56,6 +57,9 @@ func renderAssignmentDetail(data *model.AppData, a model.Assignment) string {
 	b.WriteString(theme.TagBold + tview.Escape(a.Name) + theme.TagReset)
 	if badge := StateBadge(a.State(now)); badge != "" {
 		b.WriteString("   " + badge)
+	}
+	if badges := MetaBadges(data.Meta(a.ID)); badges != "" {
+		b.WriteString("   " + badges)
 	}
 	b.WriteString("\n\n")
 
@@ -93,6 +97,8 @@ func renderAssignmentDetail(data *model.AppData, a model.Assignment) string {
 		b.WriteString(detail.Field("Source", "Canvas"+theme.TagMuted+" (read-only; updates on sync)"+theme.TagReset))
 	}
 
+	b.WriteString(metaSection(data.Meta(a.ID)))
+
 	b.WriteString(detail.Section("Description"))
 	if text := detail.PlainText(a.Description); text != "" {
 		b.WriteString(tview.Escape(text) + "\n")
@@ -109,8 +115,9 @@ func yesNo(label string, v bool) string {
 	return theme.TagMuted + "not " + label + theme.TagReset
 }
 
-// AssignmentForm adds or edits a manual assignment.
-func AssignmentForm(data *model.AppData, a model.Assignment, title string, onSave func(model.Assignment), onCancel func()) tview.Primitive {
+// AssignmentForm adds or edits a manual assignment, with the user's own
+// fields (priority, started, estimate, note) under its own.
+func AssignmentForm(data *model.AppData, a model.Assignment, m model.AssignmentMeta, title string, onSave func(model.Assignment, model.AssignmentMeta), onCancel func()) tview.Primitive {
 	courseIDs := make([]string, 0, len(data.Courses))
 	courseLabels := make([]string, 0, len(data.Courses))
 	courseIndex := 0
@@ -143,6 +150,7 @@ func AssignmentForm(data *model.AppData, a model.Assignment, title string, onSav
 	errorText := tview.NewTextView().SetTextAlign(tview.AlignCenter).SetDynamicColors(true)
 	preview := tview.NewTextView().SetTextAlign(tview.AlignCenter).SetDynamicColors(true)
 	dueField.SetChangedFunc(func(text string) { preview.SetText(tasks.DuePreview(text, time.Now())) })
+	dueField.SetFocusFunc(func() { preview.SetText(tasks.DuePreview(dueField.GetText(), time.Now())) })
 	preview.SetText(tasks.DuePreview(dueText, time.Now()))
 
 	form := tview.NewForm().
@@ -152,6 +160,7 @@ func AssignmentForm(data *model.AppData, a model.Assignment, title string, onSav
 		AddFormItem(pointsField).
 		AddFormItem(submittedField).
 		AddFormItem(descriptionField)
+	getMeta := metaFields(form, m, preview)
 
 	form.AddButton("Save", func() {
 		name := strings.TrimSpace(nameField.GetText())
@@ -177,6 +186,11 @@ func AssignmentForm(data *model.AppData, a model.Assignment, title string, onSav
 			errorText.SetText(theme.TagRed + "Pick a course." + theme.TagReset)
 			return
 		}
+		meta, err := getMeta()
+		if err != nil {
+			errorText.SetText(theme.TagRed + tview.Escape(err.Error()) + theme.TagReset)
+			return
+		}
 
 		if a.ID == "" {
 			a.ID = fmt.Sprintf("manual-%d", time.Now().UnixNano())
@@ -188,11 +202,11 @@ func AssignmentForm(data *model.AppData, a model.Assignment, title string, onSav
 		a.PointsPossible = points
 		a.HasSubmitted = submittedField.IsChecked()
 		a.Description = strings.TrimSpace(descriptionField.GetText())
-		onSave(a)
+		onSave(a, meta)
 	})
 	form.AddButton("Cancel", onCancel)
 	form.SetCancelFunc(onCancel)
 	theme.FramePanel(form.Box, title, true)
 
-	return tasks.CenterForm(form, 20, preview, errorText)
+	return tasks.CenterForm(form, 27, preview, errorText)
 }
