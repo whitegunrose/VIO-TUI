@@ -7,7 +7,6 @@ import (
 	"VIO/internal/views/courses"
 	"VIO/internal/views/notes"
 	"VIO/internal/views/schedule"
-	"VIO/internal/views/tasks"
 	"time"
 
 	"github.com/gdamore/tcell/v2"
@@ -23,7 +22,8 @@ type Router struct {
 	status *SyncStatus
 	canvas func()
 
-	home *homePage
+	home  *homePage
+	tasks *tasksPage
 	// current is the page the router last put on screen. Digits only
 	// switch pages while focus is inside it, so they never fire in a form,
 	// pop-up or open dropdown that a page put on screen over itself.
@@ -35,6 +35,7 @@ type Router struct {
 func NewRouter(app *tview.Application, data *model.AppData) *Router {
 	r := &Router{app: app, data: data, status: newSyncStatus()}
 	r.home = newHomePage(r)
+	r.tasks = newTasksPage(r)
 	return r
 }
 
@@ -51,9 +52,13 @@ func (r *Router) openCanvasSettings() {
 }
 
 // Refresh redraws Home from the data, after a Canvas sync or as the clock
-// moves on. It keeps the selected row.
+// moves on, and the Tasks page too while it is on screen. Both keep the
+// selected row.
 func (r *Router) Refresh() {
 	r.home.render()
+	if r.current == r.tasks.page {
+		r.tasks.render()
+	}
 }
 
 // Show opens one of the nav bar's sections.
@@ -63,7 +68,7 @@ func (r *Router) Show(s Section) {
 	case SectionHome:
 		r.home.show()
 	case SectionTasks:
-		r.setPage(tasks.TasksPage(r.app, r.data, home), nil)
+		r.tasks.open()
 	case SectionSchool:
 		r.setPage(schoolHubPage(r))
 	case SectionApplications:

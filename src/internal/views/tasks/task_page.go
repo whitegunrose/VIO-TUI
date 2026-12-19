@@ -176,3 +176,9 @@ func renderTaskDetail(data *model.AppData, t model.Task) string {
 	}
 	return b.String()
 }
+
+// effectiveTaskStatus is the status a task shows right now. Daily and
+// weekly tasks always show as in progress (US-39).
+func effectiveTaskStatus(task model.Task) string {
+	return model.TaskStatus(task, time.Now())
+}

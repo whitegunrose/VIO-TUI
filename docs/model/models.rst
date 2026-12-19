@@ -208,6 +208,19 @@ Home page (US-41)
 
 Laws B6, B7, M6 and M7 in ``docs/testing.md``.
 
+Tasks page (US-46)
+~~~~~~~~~~~~~~~~~~
+
+.. code-block:: go
+
+   var Buckets = []TaskBucket{BucketNow, BucketLater, BucketBrainDump, BucketArchive}
+   func (d *AppData) BucketTasks(b TaskBucket, now time.Time) []NowItem
+   func (d *AppData) GroupByCourse(items []NowItem) []NowGroup
+
+``Buckets`` is the order ``Tab`` cycles through on the Tasks page. ``BucketTasks`` is every task whose bucket is ``b`` at ``now``, by due date (oldest first, undated last), then title and ID. ``GroupByCourse`` splits a list into one ``NowGroup`` per course in course order, "no course" (``CourseIndex`` -1) last, keeping the order inside each group and leaving out empty groups. ``NowList`` sorts its items the same way and groups them with ``GroupByCourse``.
+
+Laws B8 and B9 in ``docs/testing.md``.
+
 AppData
 ~~~~~~~
 

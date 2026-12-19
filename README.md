@@ -157,7 +157,7 @@ VIO opens on **Home**. The nav bar at the top lists six sections, and the number
 | Key | Section      | What it opens                                               |
 |-----|--------------|-------------------------------------------------------------|
 | `1` | Home         | The Now list and today's strips                             |
-| `2` | Tasks        | Every task, by status                                       |
+| `2` | Tasks        | Every task, one bucket at a time                            |
 | `3` | School       | Calendar, Courses, Assignments and Today's schedule         |
 | `4` | Applications | Not built yet (a one-line message)                          |
 | `5` | Orgs         | Not built yet (a one-line message)                          |
@@ -185,6 +185,20 @@ A line under the list counts older missing or overdue assignments; press `a` to 
 | `q`             | Quit VIO                                                 |
 
 Canvas assignments are read-only in VIO: `x`, `u` and `z` on one just show a short message.
+
+### Tasks page
+
+`2` opens the Tasks page on **Now**. `Tab` moves to **Later** (snoozed, done for this period, or due after the next 7 days), **Brain Dump** (no due date) and **Archive** (finished one-off tasks), then back to Now; each shows its count. `g` switches every bucket between **by due date** and **grouped by course**; VIO starts in due-date order each time. Assignments stay on Home and the Assignments page.
+
+| Key             | Action                                                   |
+|-----------------|----------------------------------------------------------|
+| `Tab`           | Next bucket: Now, Later, Brain Dump, Archive             |
+| `g`             | Order by due date / group by course                      |
+| `↑` / `↓`, `j` / `k` | Move through the list                               |
+| `Enter`         | Open the selected task                                   |
+| `x` / `u` / `z` | Done / undo done / snooze                                |
+| `+` / `e` / `-` | Add / edit / remove a task                               |
+| `Esc`           | Home                                                     |
 
 ### Inside a page
 

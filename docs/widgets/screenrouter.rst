@@ -18,13 +18,13 @@ Router
 
    func NewRouter(app *tview.Application, data *model.AppData) *Router
 
-Builds the router, the Canvas sync status line and the Home page. ``main.go`` then calls ``SetCanvasSettings`` with the function the ``c`` key opens, and installs ``Capture`` with ``app.SetInputCapture``.
+Builds the router, the Canvas sync status line, the Home page and the Tasks page. ``main.go`` then calls ``SetCanvasSettings`` with the function the ``c`` key opens, and installs ``Capture`` with ``app.SetInputCapture``.
 
 ``Show(section Section)``
-    Opens a section: Home (re-rendered each time, with the Now list focused), the Tasks page, the School hub, the Applications or Orgs placeholder, or Notes.
+    Opens a section: Home (re-rendered each time, with the Now list focused), the Tasks page (on the Now bucket, in the order last chosen with ``g``), the School hub, the Applications or Orgs placeholder, or Notes.
 
 ``Refresh()``
-    Re-renders Home from the data, keeping the selected row. ``main.go`` calls it after a Canvas sync and every 30 seconds so the Today strip follows the clock.
+    Re-renders Home from the data, and the Tasks page while it is on screen, keeping the selected row. ``main.go`` calls it after a Canvas sync and every 30 seconds so the Today strip and the buckets follow the clock.
 
 ``Status() *SyncStatus``
     The Canvas sync line shown at the right of every frame's nav bar.

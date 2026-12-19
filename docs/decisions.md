@@ -13,6 +13,16 @@ Affects: <packages, laws, files>
 
 ---
 
+## 2026-12-18 · US-46 · Tasks page by bucket
+Decision:
+- Key `2` opens the Tasks page on Now. `Tab` cycles Now, Later, Brain Dump, Archive, each with its count; the three status columns (in progress / overdue / complete) are gone.
+- `g` switches every bucket between by due date and grouped by course. The choice lasts while VIO runs and is back to due-date order on the next launch; it is not saved.
+- Tasks only: assignments stay on Home and the Assignments page.
+- The page is built on the shared frame in `internal/widgets` (the frame lives there, so a page in `views/tasks` couldn't use it without an import cycle). The task form and task detail page stay in `views/tasks`.
+- After the task form saves, the page shows the bucket the task landed in. After `x` / `u` / `z` moves a task out of the bucket, the footer says where it went. Returning from a task's detail page keeps the bucket.
+Why: Matches Home's buckets and the Notion workflow; plan approved 2026-12-18.
+Affects: `internal/model` (tasklist.go; `NowList` now groups with `GroupByCourse`), `internal/widgets` (taskspage, router), `internal/views/tasks` (old page removed); laws B8, B9
+
 ## 2026-12-15 · US-41 · Home's Now list includes assignments
 Decision:
 - Home replaces the five-pane dashboard. Its hero is the Now list: tasks in the Now bucket **and** assignments not yet submitted that are due from midnight 14 days ago to the end of the 7th day ahead (local calendar days, as in the task buckets). Undated assignments stay off Home and list on the Assignments page as "no due date yet". Older missing or overdue assignments are counted under the list, pointing to `a`.
