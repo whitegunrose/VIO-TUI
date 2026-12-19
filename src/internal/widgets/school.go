@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/theme"
 	"fmt"
@@ -50,6 +51,18 @@ func plural(n int, one, many string) string {
 	return fmt.Sprintf("%d %s", n, many)
 }
 
+// SchoolKeys are the School hub's keys (US-30).
+var SchoolKeys = []keys.Binding{
+	{Key: "enter", Label: "open", Help: "open the selected page", Footer: true},
+	{Key: "j/k", Label: "move", Help: "move through the list (or ↑/↓)", Footer: true},
+	{Key: "esc", Label: "home", Help: "back to Home", Footer: true},
+}
+
+// PlaceholderKeys are the keys on the Applications and Orgs placeholders.
+var PlaceholderKeys = []keys.Binding{
+	{Key: "esc", Label: "home", Help: "back to Home", Footer: true},
+}
+
 // schoolHubPage is key 3 until the School page grouped by term (US-42):
 // a list that opens Calendar, Courses, Assignments and Today's schedule.
 func schoolHubPage(r *Router) (tview.Primitive, tview.Primitive) {
@@ -70,8 +83,9 @@ func schoolHubPage(r *Router) (tview.Primitive, tview.Primitive) {
 		AddItem(list, 0, 1, true)
 	theme.FramePanel(hero.Box, "School", true)
 
-	footer := newFooter().SetText(theme.KeyHints("enter", "open", "j/k", "move", "1–6", "pages", "esc", "home", "q", "quit"))
+	footer := newFooter().SetText(keys.Footer(SchoolKeys, keys.RouterGlobal))
 	page := Frame(SectionSchool, r.status, nil, hero, footer)
+	keys.Register("School", page, func() []keys.Binding { return SchoolKeys })
 
 	var back func()
 	back = func() {
@@ -101,9 +115,6 @@ func schoolHubPage(r *Router) (tview.Primitive, tview.Primitive) {
 				return tcell.NewEventKey(tcell.KeyDown, 0, tcell.ModNone)
 			case 'k':
 				return tcell.NewEventKey(tcell.KeyUp, 0, tcell.ModNone)
-			case 'q', 'Q':
-				r.app.Stop()
-				return nil
 			}
 		}
 		return event
@@ -117,15 +128,12 @@ func placeholderPage(r *Router, s Section, message string) (tview.Primitive, tvi
 	hero := tview.NewTextView().SetDynamicColors(true).SetTextAlign(tview.AlignCenter).
 		SetText("\n\n" + message)
 	theme.FramePanel(hero.Box, sectionNames[s], true)
-	footer := newFooter().SetText(theme.KeyHints("1–6", "pages", "esc", "home", "q", "quit"))
+	footer := newFooter().SetText(keys.Footer(PlaceholderKeys, keys.RouterGlobal))
 	page := Frame(s, r.status, nil, hero, footer)
+	keys.Register(sectionNames[s], page, func() []keys.Binding { return PlaceholderKeys })
 	hero.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
-		switch {
-		case event.Key() == tcell.KeyEsc:
+		if event.Key() == tcell.KeyEsc {
 			r.Show(SectionHome)
-			return nil
-		case event.Key() == tcell.KeyRune && (event.Rune() == 'q' || event.Rune() == 'Q'):
-			r.app.Stop()
 			return nil
 		}
 		return event

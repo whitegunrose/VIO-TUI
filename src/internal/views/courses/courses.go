@@ -1,6 +1,7 @@
 package courses
 
 import (
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/store"
 	"VIO/internal/theme"
@@ -9,6 +10,22 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
+)
+
+// The Courses page's keys (US-30): the course list, and the meeting
+// times editor.
+var (
+	ListKeys = []keys.Binding{
+		{Key: "j/k", Label: "select", Help: "move through the courses (or ↑/↓)", Footer: true},
+		{Key: "enter", Label: "open", Help: "open the selected course's page", Footer: true},
+		{Key: "m", Label: "edit meeting times", Help: "edit the selected course's meeting times (also e)", Footer: true},
+		{Key: "g/G", Label: "top/bottom", Help: "first / last course", Footer: true},
+		{Key: "esc", Label: "back", Help: "go back", Footer: true},
+	}
+	EditKeys = []keys.Binding{
+		{Key: "esc", Label: "save", Help: "save the meeting times and close the editor", Footer: true},
+		{Key: "ctrl+x", Label: "discard", Help: "close the editor without saving", Footer: true},
+	}
 )
 
 func CoursesPage(app *tview.Application, data *model.AppData, returnTo func()) tview.Primitive {
@@ -101,8 +118,8 @@ func CoursesPage(app *tview.Application, data *model.AppData, returnTo func()) t
 		AddItem(right, 0, 5, false).
 		AddItem(tview.NewBox(), 0, 1, false)
 
-	listHelp := theme.KeyHints("j/k", "select", "enter", "open", "m", "edit meeting times", "g/G", "top/bottom", "esc", "back")
-	editHelp := theme.KeyHints("esc", "save", "ctrl+x", "discard") +
+	listHelp := keys.Footer(ListKeys, keys.Global)
+	editHelp := keys.Footer(EditKeys, nil) + "   " +
 		theme.TagMuted + "one meeting per line: days  start - end  @ room" + theme.TagReset
 
 	footer := tview.NewTextView().
@@ -171,6 +188,13 @@ func CoursesPage(app *tview.Application, data *model.AppData, returnTo func()) t
 	}
 
 	list.SetSelectedFunc(func(int, string, string, rune) { openDetail() })
+
+	keys.Register("Courses", page, func() []keys.Binding {
+		if editing >= 0 {
+			return EditKeys
+		}
+		return ListKeys
+	})
 
 	list.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		switch event.Key() {

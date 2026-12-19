@@ -1,6 +1,7 @@
 package notes
 
 import (
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/store"
 	"VIO/internal/theme"
@@ -15,6 +16,20 @@ import (
 
 // NotesPage lists notes on the left and shows the selected one on the right.
 // Enter edits in place, Esc saves and closes the editor (or returns to main).
+// The Notes page's keys (US-30): the note list, and the editor.
+var (
+	ListKeys = []keys.Binding{
+		{Key: "enter", Label: "edit", Help: "open the selected note in the editor (also e)", Footer: true},
+		{Key: "n", Label: "new", Help: "new note (also +)", Footer: true},
+		{Key: "d", Label: "delete", Help: "delete the selected note: press twice (also -)", Footer: true},
+		{Key: "j/k", Label: "move", Help: "move through the notes (or ↑/↓)", Footer: true},
+		{Key: "esc", Label: "back", Help: "go back", Footer: true},
+	}
+	EditKeys = []keys.Binding{
+		{Key: "esc", Label: "save and close", Help: "save the note and close the editor", Footer: true},
+	}
+)
+
 func NotesPage(app *tview.Application, data *model.AppData, returnTo func()) tview.Primitive {
 
 	// Header
@@ -83,8 +98,8 @@ func NotesPage(app *tview.Application, data *model.AppData, returnTo func()) tvi
 		AddItem(right, 0, 16, false).
 		AddItem(tview.NewBox(), 0, 1, false)
 
-	listHelp := theme.KeyHints("enter", "edit", "n", "new", "d", "delete", "j/k", "move", "esc", "back")
-	editHelp := theme.KeyHints("esc", "save and close") + theme.TagMuted + "the first line becomes the title"
+	listHelp := keys.Footer(ListKeys, keys.Global)
+	editHelp := keys.Footer(EditKeys, nil) + "   " + theme.TagMuted + "the first line becomes the title"
 	footer := tview.NewTextView().
 		SetTextAlign(tview.AlignCenter).
 		SetDynamicColors(true).
@@ -225,6 +240,13 @@ func NotesPage(app *tview.Application, data *model.AppData, returnTo func()) tvi
 
 	list.SetChangedFunc(func(i int, _, _ string, _ rune) { showPreview(i) })
 	list.SetSelectedFunc(func(i int, _, _ string, _ rune) { startEdit(i) })
+
+	keys.Register("Notes", page, func() []keys.Binding {
+		if editor.HasFocus() {
+			return EditKeys
+		}
+		return ListKeys
+	})
 
 	list.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		switch event.Key() {

@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/views/assignments"
 	"VIO/internal/views/calendar"
@@ -107,13 +108,30 @@ func (r *Router) setPage(page, focus tview.Primitive) {
 	r.app.SetRoot(page, true).SetFocus(focus)
 }
 
-// Capture is the app-wide key handler: 1–6 open a section unless the
-// user is typing or a form or pop-up is on screen.
+// Capture is the app-wide key handler (US-30). On any page with a key
+// list (keys.Register), ? shows that list and q quits; 1–6 open a section
+// from a page the router opened. None of them fire while the user is
+// typing or a form or pop-up is on screen.
 func (r *Router) Capture(event *tcell.EventKey) *tcell.EventKey {
 	if event.Key() != tcell.KeyRune || event.Modifiers()&(tcell.ModAlt|tcell.ModCtrl) != 0 {
 		return event
 	}
 	ch := event.Rune()
+	if ch == '?' || ch == 'q' || ch == 'Q' {
+		if IsTyping(r.app.GetFocus()) {
+			return event
+		}
+		name, page, bindings, ok := keys.Focused()
+		if !ok {
+			return event
+		}
+		if ch == '?' {
+			r.showKeys(name, page, bindings)
+		} else {
+			r.app.Stop()
+		}
+		return nil
+	}
 	if ch < '1' || ch > '6' || !r.canSwitch() {
 		return event
 	}

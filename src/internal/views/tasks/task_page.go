@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"VIO/internal/dates"
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/store"
 	"VIO/internal/theme"
@@ -14,6 +15,17 @@ import (
 	"github.com/rivo/tview"
 )
 
+// TaskPageKeys are the task page's keys (US-30).
+var TaskPageKeys = []keys.Binding{
+	{Key: "e", Label: "edit", Help: "edit the task", Footer: true},
+	{Key: "x", Label: "done", Help: "check it off, or reopen it (also space)", Footer: true},
+	{Key: "u", Label: "undo done", Help: "undo a daily or weekly task's check-off", Footer: true},
+	{Key: "z", Label: "snooze", Help: "snooze it until tomorrow, or un-snooze it", Footer: true},
+	{Key: "-", Label: "delete", Help: "delete the task (also d)", Footer: true},
+	detail.Scroll,
+	detail.Back,
+}
+
 // TaskDetailPage shows one task. From here: e edits it, x checks it off
 // (toggles complete, or marks a daily or weekly task done), u undoes a
 // daily or weekly check-off, z snoozes or un-snoozes, - deletes it. returnTo runs on Esc and after a delete.
@@ -25,7 +37,7 @@ func TaskDetailPage(app *tview.Application, data *model.AppData, taskID string, 
 		return slices.IndexFunc(data.Tasks, func(t model.Task) bool { return t.ID == taskID })
 	}
 
-	hints := theme.KeyHints("e", "edit", "x", "done", "u", "undo done", "z", "snooze", "-", "delete", "j/k", "scroll")
+	hints := detail.Hints(TaskPageKeys)
 	show := func() { app.SetRoot(page, true).SetFocus(body) }
 	refresh := func() {
 		if i := index(); i >= 0 {
@@ -99,7 +111,7 @@ func TaskDetailPage(app *tview.Application, data *model.AppData, taskID string, 
 	if i >= 0 {
 		text = renderTaskDetail(data, data.Tasks[i])
 	}
-	page, body, footer = detail.Page("Task", text, hints, onKey, returnTo)
+	page, body, footer = detail.Page("Task", text, TaskPageKeys, onKey, returnTo)
 	return page
 }
 

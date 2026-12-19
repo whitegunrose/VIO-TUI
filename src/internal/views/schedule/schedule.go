@@ -2,6 +2,7 @@ package schedule
 
 import (
 	"VIO/internal/asciiart"
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/store"
 	"VIO/internal/theme"
@@ -17,6 +18,21 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/rivo/tview"
 )
+
+// DayKeys are the day schedule's keys (US-30).
+var DayKeys = []keys.Binding{
+	{Key: "+", Label: "add task", Help: "add a task (also a)", Footer: true},
+	{Key: "-", Label: "remove", Help: "delete the selected task (also d)", Footer: true},
+	{Key: "e", Label: "edit", Help: "edit the selected task", Footer: true},
+	{Key: "enter", Label: "open", Help: "open the selected class, assignment or task", Footer: true},
+	{Key: "←/→", Label: "day", Help: "previous / next day (also h / l)", Footer: true},
+	{Key: "t", Label: "today", Help: "jump to today", Footer: true},
+	{Key: "x", Label: "done", Help: "check off the selected task (also space)", Footer: true},
+	{Key: "u", Label: "undo done", Help: "undo a daily or weekly task's check-off", Footer: true},
+	{Key: "z", Label: "snooze", Help: "snooze the selected task until tomorrow, or un-snooze it", Footer: true},
+	{Key: "j/k", Label: "move", Help: "move through the day (or ↑/↓)", Footer: true},
+	{Key: "esc", Label: "back", Help: "go back", Footer: true},
+}
 
 func SchedulePage(app *tview.Application, data *model.AppData, returnTo func()) tview.Primitive {
 	return DayPage(app, data, time.Now(), "HOME", returnTo)
@@ -76,7 +92,7 @@ func DayPage(app *tview.Application, data *model.AppData, day time.Time, returnL
 
 	// Footer
 
-	const help = "[ + ] ADD TASK   [ - ] REMOVE   [ E ] EDIT   [ ENTER ] OPEN   [ < > ] DAY   [ T ] TODAY\n[ X ] DONE   [ U ] UNDO DONE   [ Z ] SNOOZE / UNSNOOZE"
+	help := keys.Footer(DayKeys, keys.Global)
 	footer := tview.NewTextView().
 		SetTextAlign(tview.AlignCenter).
 		SetDynamicColors(true).
@@ -223,6 +239,8 @@ func DayPage(app *tview.Application, data *model.AppData, day time.Time, returnL
 		setStatus("")
 		render(0)
 	}
+
+	keys.Register("Day schedule", page, func() []keys.Binding { return DayKeys })
 
 	list.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		switch event.Key() {

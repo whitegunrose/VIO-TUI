@@ -202,8 +202,12 @@ Canvas assignments are read-only in VIO apart from your own notes on them (`e`, 
 
 ### Inside a page
 
+Press `?` on any page to see every key it has, then `?` or `Esc` to close the list. Each page's footer shows its main keys.
+
 | Key             | Action                                         |
 |-----------------|------------------------------------------------|
+| `?`             | Show this page's keys                          |
+| `q`             | Quit VIO (from any page, except while typing)  |
 | `Esc`           | Go back to the page you came from              |
 | `←` / `→`       | *(Calendar)* Previous / next day               |
 | `↑` / `↓`       | *(Calendar)* Previous / next week              |

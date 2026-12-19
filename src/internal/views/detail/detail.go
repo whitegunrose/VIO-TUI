@@ -4,6 +4,7 @@
 package detail
 
 import (
+	"VIO/internal/keys"
 	"VIO/internal/theme"
 	"regexp"
 	"strings"
@@ -12,11 +13,23 @@ import (
 	"github.com/rivo/tview"
 )
 
-// Page builds a detail page. body is tview-tagged text; hints is the footer
-// (usually theme.KeyHints output). onKey gets every rune key first and
-// returns true when it handled it. Esc calls returnTo. j/k and the arrow
-// keys scroll.
-func Page(title, body, hints string, onKey func(r rune) bool, returnTo func()) (tview.Primitive, *tview.TextView, *tview.TextView) {
+// Scroll and Back are the keys every detail page has (US-30).
+var (
+	Scroll = keys.Binding{Key: "j/k", Label: "scroll", Help: "scroll (or ↑/↓)", Footer: true}
+	Back   = keys.Binding{Key: "esc", Label: "back", Help: "go back", Footer: true}
+)
+
+// Hints is a detail page's footer for its keys, with the global ones.
+func Hints(bindings []keys.Binding) string {
+	return keys.Footer(bindings, keys.Global)
+}
+
+// Page builds a detail page. body is tview-tagged text; bindings are the
+// page's keys, which make its footer and its ? overlay (the page is
+// registered under title). onKey gets every rune key first and returns
+// true when it handled it. Esc calls returnTo. j/k and the arrow keys
+// scroll.
+func Page(title, body string, bindings []keys.Binding, onKey func(r rune) bool, returnTo func()) (tview.Primitive, *tview.TextView, *tview.TextView) {
 	text := tview.NewTextView().
 		SetDynamicColors(true).
 		SetWrap(true).
@@ -29,7 +42,7 @@ func Page(title, body, hints string, onKey func(r rune) bool, returnTo func()) (
 	footer := tview.NewTextView().
 		SetTextAlign(tview.AlignCenter).
 		SetDynamicColors(true).
-		SetText(hints)
+		SetText(Hints(bindings))
 
 	back := tview.NewTextView().
 		SetDynamicColors(true).
@@ -43,7 +56,7 @@ func Page(title, body, hints string, onKey func(r rune) bool, returnTo func()) (
 			AddItem(text, 0, 6, true).
 			AddItem(tview.NewBox(), 0, 1, false),
 			0, 1, true).
-		AddItem(footer, 2, 0, false)
+		AddItem(footer, 3, 0, false)
 
 	text.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		switch event.Key() {
@@ -64,6 +77,7 @@ func Page(title, body, hints string, onKey func(r rune) bool, returnTo func()) (
 		return event
 	})
 
+	keys.Register(title, page, func() []keys.Binding { return bindings })
 	return page, text, footer
 }
 

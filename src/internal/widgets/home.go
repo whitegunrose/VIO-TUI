@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/store"
 	"VIO/internal/theme"
@@ -37,8 +38,19 @@ type homePage struct {
 	message string
 }
 
-var homeHints = theme.KeyHints("enter", "open", "x", "done", "u", "undo", "z", "snooze", "e", "edit", "+", "add task") +
-	"\n" + theme.KeyHints("1–6", "pages", "t", "today", "a", "assignments", "c", "canvas", "q", "quit")
+// HomeKeys are Home's keys (US-30): its footer and ? overlay.
+var HomeKeys = []keys.Binding{
+	{Key: "enter", Label: "open", Help: "open the selected task or assignment", Footer: true},
+	{Key: "x", Label: "done", Help: "check off the selected task (also space)", Footer: true},
+	{Key: "u", Label: "undo", Help: "undo a daily or weekly task's check-off", Footer: true},
+	{Key: "z", Label: "snooze", Help: "snooze the selected task until tomorrow, or un-snooze it", Footer: true},
+	{Key: "e", Label: "edit", Help: "edit the selected task or manual assignment, or your notes on a Canvas one", Footer: true},
+	{Key: "+", Label: "add task", Help: "add a task", Footer: true},
+	{Key: "t", Label: "today", Help: "today's schedule", Footer: true},
+	{Key: "a", Label: "assignments", Help: "the Assignments page", Footer: true},
+	{Key: "c", Label: "canvas", Help: "Canvas settings", Footer: true},
+	{Key: "j/k", Label: "move", Help: "move through the Now list (or ↑/↓)"},
+}
 
 func newHomePage(r *Router) *homePage {
 	h := &homePage{r: r}
@@ -93,6 +105,7 @@ func newHomePage(r *Router) *homePage {
 	})
 
 	h.page.SetInputCapture(h.handleKey)
+	keys.Register("Home", h.page, func() []keys.Binding { return HomeKeys })
 	return h
 }
 
@@ -168,7 +181,7 @@ func (h *homePage) setMessage(msg string) {
 }
 
 func (h *homePage) showMessage() {
-	text := homeHints
+	text := keys.Footer(HomeKeys, keys.RouterGlobal)
 	if h.message != "" {
 		text += "\n" + h.message
 	}
@@ -210,9 +223,6 @@ func (h *homePage) handleKey(event *tcell.EventKey) *tcell.EventKey {
 			return tcell.NewEventKey(tcell.KeyDown, 0, tcell.ModNone)
 		case 'k':
 			return tcell.NewEventKey(tcell.KeyUp, 0, tcell.ModNone)
-		case 'q', 'Q':
-			h.r.app.Stop()
-			return nil
 		case 'c', 'C':
 			h.r.openCanvasSettings()
 			return nil
