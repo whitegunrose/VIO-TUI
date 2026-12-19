@@ -24,6 +24,7 @@ type NowItem struct {
 	ID          string
 	Title       string
 	DueAt       *time.Time
+	Priority    string // the task's priority, or the assignment's from the user's fields
 }
 
 // NowGroup is the Now list items of one course. CourseIndex is -1 for
@@ -67,7 +68,7 @@ func (d *AppData) NowList(now time.Time) []NowGroup {
 		}
 		items = append(items, NowItem{
 			Kind: ItemTask, Index: i, CourseIndex: lookupCourse(courseIndex, t.CourseID),
-			ID: t.ID, Title: t.Title, DueAt: t.DueAt,
+			ID: t.ID, Title: t.Title, DueAt: t.DueAt, Priority: t.Priority,
 		})
 	}
 	for i, a := range d.Assignments {
@@ -76,7 +77,7 @@ func (d *AppData) NowList(now time.Time) []NowGroup {
 		}
 		items = append(items, NowItem{
 			Kind: ItemAssignment, Index: i, CourseIndex: lookupCourse(courseIndex, a.CourseID),
-			ID: a.ID, Title: a.Name, DueAt: a.DueAt,
+			ID: a.ID, Title: a.Name, DueAt: a.DueAt, Priority: d.Meta(a.ID).Priority,
 		})
 	}
 

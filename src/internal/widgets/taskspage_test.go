@@ -53,7 +53,7 @@ func TestBucketTabsTextUS46(t *testing.T) {
 	if want := "tab  Now 3   Later 1   Brain Dump 1   Archive 1 "; got != want {
 		t.Errorf("BucketTabsText = %q, want %q", got, want)
 	}
-	if got, want := plain(TaskOrderText(false)), "g order: by due date"; got != want {
+	if got, want := plain(TaskOrderText(false)), "g order: by priority, due"; got != want {
 		t.Errorf("TaskOrderText(false) = %q, want %q", got, want)
 	}
 	if got, want := plain(TaskOrderText(true)), "g order: by course"; got != want {
@@ -175,5 +175,39 @@ func TestTasksPageKeysUS46(t *testing.T) {
 
 	if ev := p.handleKey(tcell.NewEventKey(tcell.KeyEsc, 0, tcell.ModNone)); ev != nil || r.current == p.page {
 		t.Error("Esc didn't go back to Home")
+	}
+}
+
+// Rows show the priority after the title, and "started" on assignments
+// (US-22). No priority shows nothing.
+func TestPriorityBadgesUS22(t *testing.T) {
+	data, now := homeTestData(useLA(t))
+	data.Tasks[0].Priority = model.PriorityHigh
+	data.AssignmentMeta = map[string]model.AssignmentMeta{
+		"a1": {Priority: model.PriorityMedium, Started: true},
+		"a2": {Priority: model.PriorityLow},
+	}
+	var rows []string
+	for _, g := range data.NowList(now) {
+		for _, it := range g.Items {
+			rows = append(rows, plain(NowRowText(data, it, now)))
+		}
+	}
+	want := []string{
+		`  ● Project 4 "The Crucible" !! ▶ started   assignment · due tomorrow 11:59 PM`,
+		"  ● Chasing Coral Lab !   assignment · due Tue Dec 1  MISSING",
+		"  ● Gym !!!   task · ↻ daily",
+	}
+	if strings.Join(rows, "\n") != strings.Join(want, "\n") {
+		t.Errorf("Home rows =\n%s\nwant\n%s", strings.Join(rows, "\n"), strings.Join(want, "\n"))
+	}
+
+	items := data.BucketTasks(model.BucketNow, now)
+	if got, want := plain(TaskRowText(data, items[0], true, now)), "  ● Gym !!!   ↻ daily"; got != want {
+		t.Errorf("Tasks row = %q, want %q", got, want)
+	}
+	data.Tasks[0].Priority = ""
+	if got, want := plain(TaskRowText(data, items[0], true, now)), "  ● Gym   ↻ daily"; got != want {
+		t.Errorf("Tasks row with no priority = %q, want %q", got, want)
 	}
 }

@@ -27,12 +27,14 @@ jobs:
           - dates FuzzParse
           - dates FuzzLayoutRoundTrip
           - dates FuzzMonthDay
+          - dates FuzzDuration
           - model FuzzParseMeeting
           - model FuzzMeetingConflicts
           - model FuzzAgendaOrder
           - model FuzzBucket
           - model FuzzNowList
           - model FuzzBucketTasks
+          - model FuzzAssignmentGroups
           - model FuzzNextClass
           - model FuzzNextDue
           - store FuzzNormalize
@@ -40,6 +42,7 @@ jobs:
           - store FuzzLoadCanvasConfig
           - canvas FuzzNextLink
           - canvas FuzzMergeCourses
+          - canvas FuzzReconcileMeta
     defaults:
       run:
         working-directory: src

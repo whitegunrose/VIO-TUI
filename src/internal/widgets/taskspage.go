@@ -31,7 +31,7 @@ var bucketEmpty = map[model.TaskBucket]string{
 }
 
 // tasksPage is the Tasks page (US-46): one bucket at a time, cycled with
-// Tab, ordered by due date or grouped by course (g).
+// Tab, ordered by priority and due date, or grouped by course (g).
 type tasksPage struct {
 	r *Router
 
@@ -43,7 +43,7 @@ type tasksPage struct {
 	footer *tview.TextView
 
 	bucket   model.TaskBucket
-	byCourse bool // kept while VIO runs, back to due-date order on the next launch
+	byCourse bool // kept while VIO runs, back to priority and due-date order on the next launch
 
 	rows    []homeRow
 	lastRow int
@@ -369,18 +369,20 @@ func BucketTabsText(active model.TaskBucket, counts map[model.TaskBucket]int) st
 	return strings.Join(parts, " ")
 }
 
-// TaskOrderText is the strip that says how the list is ordered.
+// TaskOrderText is the strip that says how the list is ordered: by
+// priority then due date, or grouped by course (priority then due date
+// inside each course, US-22).
 func TaskOrderText(byCourse bool) string {
-	order := "by due date"
+	order := "by priority, due"
 	if byCourse {
 		order = "by course"
 	}
 	return theme.TagKey + "g" + theme.TagReset + " " + theme.TagMuted + "order:" + theme.TagReset + " " + order
 }
 
-// TaskRowText is one Tasks page row: a colored dot, the title, then the
-// course (when the list isn't grouped by course), due date and repeat
-// state.
+// TaskRowText is one Tasks page row: a colored dot, the title and its
+// priority, then the course (when the list isn't grouped by course), due
+// date and repeat state.
 func TaskRowText(data *model.AppData, it model.NowItem, showCourse bool, now time.Time) string {
 	if it.Index < 0 || it.Index >= len(data.Tasks) {
 		return "  " + tview.Escape(it.Title)
@@ -407,6 +409,9 @@ func TaskRowText(data *model.AppData, it model.NowItem, showCourse bool, now tim
 	details = append(details, tasks.RepeatBadges(t, now)...)
 
 	s := "  " + dot + theme.TagReset + " " + tview.Escape(t.Title)
+	if mark := tasks.PriorityBadge(t.Priority); mark != "" {
+		s += " " + mark
+	}
 	if len(details) > 0 {
 		s += "   " + theme.TagMuted + tview.Escape(strings.Join(details, " · ")) + theme.TagReset
 	}

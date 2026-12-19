@@ -178,3 +178,12 @@ toLocalTimePtr
    func toLocalTimePtr(t *time.Time) *time.Time
 
 Converts a Canvas timestamp pointer to local time. If the input is nil, it returns nil.
+
+ReconcileMeta
+~~~~~~~~~~~~~
+
+.. code-block:: go
+
+   func ReconcileMeta(meta map[string]model.AssignmentMeta, present []model.Assignment, now time.Time) map[string]model.AssignmentMeta
+
+Brings the user's assignment fields (US-22) up to date after a fully successful sync. ``present`` is the assignment list after ``KeepManual``. An entry whose assignment is present loses its ``OrphanedAt`` stamp; one whose assignment is gone is stamped with ``now``, or keeps its earlier stamp; one stamped 30 days or more ago is dropped. It returns a new map and never changes the one passed in. ``main.go`` calls it next to ``KeepManual``, only when the sync succeeded. Law C3.

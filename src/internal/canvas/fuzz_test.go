@@ -3,8 +3,10 @@ package canvas
 import (
 	"VIO/internal/model"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Fuzz tests check laws: rules that must hold for every input. See
@@ -62,6 +64,78 @@ func FuzzMergeCourses(f *testing.F) {
 			}
 			if c.Location != userLoc[c.CanvasID] || c.Notes != userLoc[c.CanvasID] {
 				t.Fatalf("course %d (Canvas ID %d) location %q, want the user's %q", i, c.CanvasID, c.Location, userLoc[c.CanvasID])
+			}
+		}
+	})
+}
+
+// Law C3: after a successful sync, the user's field entries for
+// assignments still present lose their orphan stamp; an entry whose
+// assignment is gone is stamped with the sync time, or keeps its earlier
+// stamp until 30 days after it, and is then dropped. Nothing else changes,
+// no entry is added, and the map passed in is left as it was (US-22).
+func FuzzReconcileMeta(f *testing.F) {
+	f.Add(int64(1797462000), []byte{0, 1, 0, 1, 0, 5, 2, 0, 29, 3, 0, 30, 4, 0, 31, 5, 1, 200})
+	f.Add(int64(1805102400), []byte{7, 0, 255, 6, 1, 1})
+	f.Add(int64(0), []byte{})
+	f.Fuzz(func(t *testing.T, nowSec int64, raw []byte) {
+		now := time.Unix(nowSec%(int64(1)<<33), 0)
+		meta := map[string]model.AssignmentMeta{}
+		var present []model.Assignment
+		// 3 bytes an entry: which ID, whether its assignment is present, and
+		// how many days ago it was stamped (0 means not stamped)
+		for i := 0; i+3 <= len(raw) && i < 3*40; i += 3 {
+			id := fmt.Sprintf("canvas-assignment-%d", raw[i]%8)
+			m := model.AssignmentMeta{Priority: model.PriorityHigh, EstimateMinutes: int(raw[i]) + 1}
+			if days := int(raw[i+2]); days > 0 {
+				v := now.AddDate(0, 0, -days).Add(time.Duration(raw[i]) * time.Minute)
+				m.OrphanedAt = &v
+			}
+			meta[id] = m
+			if raw[i+1]%2 == 1 {
+				present = append(present, model.Assignment{ID: id})
+			}
+		}
+		before := map[string]model.AssignmentMeta{}
+		for k, v := range meta {
+			before[k] = v
+		}
+
+		got := ReconcileMeta(meta, present, now)
+		if !reflect.DeepEqual(meta, before) {
+			t.Fatal("ReconcileMeta changed the map passed in")
+		}
+		isPresent := map[string]bool{}
+		for _, a := range present {
+			isPresent[a.ID] = true
+		}
+		for id := range got {
+			if _, ok := meta[id]; !ok {
+				t.Fatalf("entry %q was added", id)
+			}
+		}
+		for id, m := range meta {
+			g, kept := got[id]
+			if kept && (g.Priority != m.Priority || g.EstimateMinutes != m.EstimateMinutes) {
+				t.Fatalf("entry %q changed: %+v -> %+v", id, m, g)
+			}
+			switch {
+			case isPresent[id]:
+				if !kept || g.OrphanedAt != nil {
+					t.Fatalf("entry %q for a present assignment: kept %v, stamp %v", id, kept, g.OrphanedAt)
+				}
+			case m.OrphanedAt == nil:
+				if !kept || g.OrphanedAt == nil || !g.OrphanedAt.Equal(now) {
+					t.Fatalf("entry %q that just left Canvas: kept %v, stamp %v, want %v", id, kept, g.OrphanedAt, now)
+				}
+			case now.Before(m.OrphanedAt.AddDate(0, 0, 30)):
+				if !kept || g.OrphanedAt == nil || !g.OrphanedAt.Equal(*m.OrphanedAt) {
+					t.Fatalf("entry %q stamped %v: kept %v, stamp %v", id, m.OrphanedAt, kept, g.OrphanedAt)
+				}
+			default:
+				if kept {
+					t.Fatalf("entry %q stamped %v was kept at %v, 30 days or more later", id, m.OrphanedAt, now)
+				}
 			}
 		}
 	})

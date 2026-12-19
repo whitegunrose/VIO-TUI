@@ -434,6 +434,12 @@ func normalizeAppData(data model.AppData) (model.AppData, bool) {
 			changed = true
 		}
 
+		// Priority is low, medium, high or empty (US-22). Law S8.
+		if priority := model.NormalizePriority(task.Priority); priority != task.Priority {
+			task.Priority = priority
+			changed = true
+		}
+
 		status := normalizeTaskStatus(task.Status)
 		// A daily or weekly task resets itself: never overdue or complete
 		if model.IsRecurring(task) {
@@ -474,7 +480,45 @@ func normalizeAppData(data model.AppData) (model.AppData, bool) {
 		data.Notes = normalizedNotes
 	}
 
+	meta, metaChanged := normalizeAssignmentMeta(data.AssignmentMeta)
+	data.AssignmentMeta = meta
+	changed = changed || metaChanged
+
 	return data, changed
+}
+
+// normalizeAssignmentMeta cleans the user's assignment fields (US-22):
+// a priority is low, medium, high or empty, an estimate is from 0 to 999
+// hours, an orphan stamp is one JSON can save, and entries with no key or
+// nothing the user entered are dropped. Entries for assignments not in the
+// list are kept: Canvas sync stamps and drops those (canvas.ReconcileMeta).
+// An empty map becomes nil, as it reads back from JSON. Law S8.
+func normalizeAssignmentMeta(meta map[string]model.AssignmentMeta) (map[string]model.AssignmentMeta, bool) {
+	if meta == nil {
+		return nil, false
+	}
+	changed := false
+	out := make(map[string]model.AssignmentMeta, len(meta))
+	for id, m := range meta {
+		orig := m
+		m.Priority = model.NormalizePriority(m.Priority)
+		m.EstimateMinutes = max(0, min(m.EstimateMinutes, model.MaxEstimateMinutes))
+		if m.OrphanedAt != nil && !jsonYear(*m.OrphanedAt) {
+			m.OrphanedAt = nil
+		}
+		if strings.TrimSpace(id) == "" || m.Empty() {
+			changed = true
+			continue
+		}
+		if m != orig {
+			changed = true
+		}
+		out[id] = m
+	}
+	if len(out) == 0 {
+		return nil, changed
+	}
+	return out, changed
 }
 
 func normalizeTaskStatus(status string) string {

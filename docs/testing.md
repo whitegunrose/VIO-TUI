@@ -36,6 +36,8 @@ A law is a rule that must hold for every input, checked by a fuzz target. Give e
 | D3 | What a form displays (`2026-11-20 17:00`) reads back unchanged | `FuzzLayoutRoundTrip` |
 | D4 | Any month/day that exists can be typed without a year and gives the next one | `FuzzMonthDay` |
 | D5 | A date with a time lands on that day at that clock time, including DST change days | `FuzzMonthDay`, `TestParseOnDSTChangeDays` |
+| D6 | `dates.ParseDuration` never panics; a result is whole minutes from 0 to 999 hours, and `Nh` reads as N×60 | `FuzzDuration`, `TestParseDurationUS22` |
+| D7 | What `FormatDuration` writes (`2h`, `1.5h`, `45m`), `ParseDuration` reads back unchanged | `FuzzDuration`, `TestFormatDurationUS22` |
 | M1 | `ParseMeeting` never panics | `FuzzParseMeeting` |
 | M2 | A parsed meeting has days in week order, no repeats, and ends after it starts | `FuzzParseMeeting` |
 | M3 | A meeting round-trips through the editor text | `FuzzParseMeeting` |
@@ -48,6 +50,7 @@ A law is a rule that must hold for every input, checked by a fuzz target. Give e
 | S5 | Loading any `config.json` bytes never panics; a file that can't be used (bad JSON, or a token that won't decrypt) is reported as `UnreadableConfigError` and left untouched; save then load gives the same config | `FuzzLoadCanvasConfig`, `TestLoadCanvasConfigDifferentKeyUS37` |
 | S6 | A task with no due date stays undated | `FuzzNormalize`, `TestNormalizeKeepsUndatedTaskUS38` |
 | S7 | After normalizing, a task's cadence is daily, weekly or empty, a daily or weekly task is in progress (never overdue or complete), and a done or snooze time is one JSON can save | `FuzzNormalize`, `TestNormalizeCadenceUS39`, `TestNormalizeDropsUnsavableRepeatTimesUS39` |
+| S8 | After normalizing, every task and overlay priority is low, medium, high or empty, every overlay estimate is from 0 to 999 hours, an orphan stamp is one JSON can save, and no overlay entry is keyless or empty | `FuzzNormalize`, `TestNormalizeAssignmentMetaUS22` |
 | B1 | Every task is in exactly one bucket: `model.Bucket` returns Now, Later, Brain Dump or Archive | `FuzzBucket` |
 | B2 | `Bucket` never panics and gives the same answer for the same task and instant, whatever location the time carries | `FuzzBucket` |
 | B3 | A task snoozed until a day after today is never in Now | `FuzzBucket`, `TestBucketRulesUS38` |
@@ -55,12 +58,14 @@ A law is a rule that must hold for every input, checked by a fuzz target. Give e
 | B5 | A weekly task checked off stays out of Now until the Monday after, and is in Now from that Monday's midnight | `FuzzBucket`, `TestRepeatOnDSTChangeDaysUS39` |
 | B6 | The Now list holds exactly the tasks in the Now bucket plus every unsubmitted assignment in the Now window, each once, grouped in course order ("no course" last) and by due date inside a group; its order doesn't depend on the order things are saved in | `FuzzNowList`, `TestNowListGroupsAndOrderUS41` |
 | B7 | A submitted, undated or out-of-window assignment is never in the Now list; the window runs from midnight 14 days back to midnight after the 7th day ahead, also across DST changes | `FuzzNowList`, `TestAssignmentNowWindowUS41`, `TestAssignmentNowWindowOnDSTChangesUS41` |
-| B8 | The Tasks page's four bucket lists together hold every task exactly once, each in the bucket `Bucket` gives it, ordered by due date (undated last), then title and ID; the order doesn't depend on the order tasks are saved in | `FuzzBucketTasks`, `TestBucketTasksUS46` |
-| B9 | Grouping a bucket list by course keeps every item once, puts groups in course order ("no course" last) with none empty, each item in its own course's group, and keeps the due-date order inside a group | `FuzzBucketTasks`, `TestBucketTasksUS46` |
+| B8 | The Tasks page's four bucket lists together hold every task exactly once, each in the bucket `Bucket` gives it, ordered by priority (high, medium, low, none), then due date (undated last), then title and ID; the order doesn't depend on the order tasks are saved in | `FuzzBucketTasks`, `TestBucketTasksUS46`, `TestPriorityOrderTasksNotHomeUS22` |
+| B9 | Grouping a bucket list by course keeps every item once, puts groups in course order ("no course" last) with none empty, each item in its own course's group, and keeps the priority and due-date order inside a group | `FuzzBucketTasks`, `TestBucketTasksUS46` |
 | M6 | `NextClass` never returns a class that has ended, and no other class today that hasn't ended starts before it | `FuzzNextClass`, `TestNextClassUS41` |
 | M7 | `NextDue` returns a task or assignment that isn't done and is due at or after now, with nothing like that due before it | `FuzzNextDue`, `TestNextDueUS41` |
+| M8 | The Assignments page's groups (needs attention, upcoming, submitted) hold every assignment once, in the right group, ordered by the user's priority, then due date (oldest first, submitted newest first, undated last), then name and ID; the order doesn't depend on the order assignments are saved in | `FuzzAssignmentGroups`, `TestAssignmentGroupsUS22` |
 | C1 | Reading a `Link` header never panics, and the next URL comes from inside it | `FuzzNextLink` |
 | C2 | Merging keeps Canvas's course list and order, and each course keeps the user's room, meetings and notes | `FuzzMergeCourses` |
+| C3 | After a successful sync, overlay entries for assignments still present lose their orphan stamp; one whose assignment is gone is stamped with the sync time (or keeps its stamp) and is dropped 30 days after it; nothing else changes and the map passed in is untouched | `FuzzReconcileMeta`, `TestReconcileMetaUS22` |
 
 Laws still without a fuzz test:
 

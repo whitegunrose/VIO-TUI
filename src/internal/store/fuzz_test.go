@@ -42,6 +42,10 @@ func fuzzSeeds(f *testing.F) {
 		`{"tasks": [{"id": "b", "title": "someday"}, {"id": "d", "title": "gym", "cadence": "daily", "last_done": "2026-03-08T09:00:00-07:00", "snooze_until": "2026-03-09T00:00:00-07:00"}]}`,
 		// US-39: cadence spelled oddly, a recurring task marked done and overdue,
 		// and done / snooze times JSON can't save
+		// US-22: priorities spelled oddly or unknown, overlay entries that are
+		// empty, keyless, over the estimate cap or stamped at a time JSON can't save
+		`{"courses": [{"id": "c"}], "assignments": [{"id": "a", "course_id": "c", "name": "Lab"}], "tasks": [{"id": "t", "title": "x", "priority": " HIGH "}, {"id": "u", "title": "y", "priority": "urgent"}], "assignment_meta": {"a": {"priority": "Med", "started": true, "estimate_minutes": 90, "note": "ask TA"}, "gone": {"priority": "low", "orphaned_at": "2026-11-01T00:00:00Z"}, "": {"started": true}, "empty": {"priority": "nope", "estimate_minutes": -5, "note": "  "}, "big": {"estimate_minutes": 99999999, "orphaned_at": "0000-01-01T00:30:00+01:00"}}}`,
+		`{"assignment_meta": {}}`,
 		`{"tasks": [{"id": "a", "title": "run", "cadence": " Weekly ", "status": "complete"}, {"id": "b", "title": "read", "cadence": "monthly", "status": "overdue", "due_at": "2020-01-01T00:00:00Z"}, {"id": "c", "title": "walk", "cadence": "daily", "status": "overdue", "due_at": "2020-01-01T00:00:00Z", "last_done": "0000-01-01T00:30:00+01:00", "snooze_until": "0000-01-01T00:10:00+01:00"}]}`,
 	} {
 		f.Add([]byte(s))
@@ -59,6 +63,10 @@ func fuzzSeeds(f *testing.F) {
 // done or snooze time is one JSON can save (US-39).
 // Law S2: after normalizing, IDs are unique within courses, assignments,
 // tasks and notes, and every course reference points at a real course.
+// Law S8: after normalizing, every task and overlay priority is low,
+// medium, high or empty, every overlay estimate is from 0 to 999 hours,
+// an orphan stamp is one JSON can save, and no overlay entry is keyless
+// or empty (US-22).
 func FuzzNormalize(f *testing.F) {
 	fuzzSeeds(f)
 	f.Fuzz(func(t *testing.T, raw []byte) {
@@ -130,6 +138,30 @@ func FuzzNormalize(f *testing.F) {
 		}
 		for _, n := range once.Notes {
 			notes = append(notes, n.ID)
+		}
+		// Law S8
+		validPriority := func(p string) bool {
+			return p == "" || p == model.PriorityLow || p == model.PriorityMedium || p == model.PriorityHigh
+		}
+		for _, x := range once.Tasks {
+			if !validPriority(x.Priority) {
+				t.Fatalf("task %q kept priority %q after normalize", x.ID, x.Priority)
+			}
+		}
+		if once.AssignmentMeta != nil && len(once.AssignmentMeta) == 0 {
+			t.Fatalf("an empty overlay map was kept instead of nil")
+		}
+		for id, m := range once.AssignmentMeta {
+			switch {
+			case id == "" || m.Empty():
+				t.Fatalf("overlay entry %q = %+v kept after normalize", id, m)
+			case !validPriority(m.Priority):
+				t.Fatalf("overlay %q kept priority %q", id, m.Priority)
+			case m.EstimateMinutes < 0 || m.EstimateMinutes > model.MaxEstimateMinutes:
+				t.Fatalf("overlay %q kept estimate %d", id, m.EstimateMinutes)
+			case m.OrphanedAt != nil && (m.OrphanedAt.Year() < 0 || m.OrphanedAt.Year() > 9999):
+				t.Fatalf("overlay %q kept a stamp JSON can't save: %v", id, m.OrphanedAt)
+			}
 		}
 		unique("course", courses)
 		unique("assignment", assignments)

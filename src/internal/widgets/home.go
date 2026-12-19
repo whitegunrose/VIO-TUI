@@ -232,12 +232,9 @@ func (h *homePage) handleKey(event *tcell.EventKey) *tcell.EventKey {
 					h.editTask(i)
 				}
 			case model.ItemAssignment:
+				// A manual assignment opens its form; a Canvas one, the
+				// user's notes on it (US-22)
 				if i := h.assignmentIndex(row.id); i >= 0 {
-					if !h.r.data.Assignments[i].Manual {
-						h.setMessage(theme.TagYellow + "\"" + tview.Escape(h.r.data.Assignments[i].Name) +
-							"\" comes from Canvas, so it can't be changed here." + theme.TagReset)
-						return nil
-					}
 					h.editAssignment(row.id, h.show)
 				}
 			}
@@ -300,19 +297,17 @@ func (h *homePage) editTask(i int) {
 }
 
 func (h *homePage) editAssignment(id string, cancel func()) {
-	i := h.assignmentIndex(id)
-	if i < 0 {
+	if h.assignmentIndex(id) < 0 {
 		h.show()
 		return
 	}
-	form := assignments.AssignmentForm(h.r.data, h.r.data.Assignments[i], "Edit assignment", func(saved model.Assignment) {
-		if j := h.assignmentIndex(saved.ID); j >= 0 {
-			h.r.data.Assignments[j] = saved
-		}
+	form := assignments.EditForm(h.r.data, id, func(string) {
 		h.save()
 		h.show()
 	}, cancel)
-	h.r.app.SetRoot(form, true).SetFocus(form)
+	if form != nil {
+		h.r.app.SetRoot(form, true).SetFocus(form)
+	}
 }
 
 // open is Enter: the task or assignment page for the selected row.
@@ -348,7 +343,7 @@ func (h *homePage) confirmDeleteAssignment(id string) {
 		AddButtons([]string{"Delete", "Cancel"}).
 		SetDoneFunc(func(_ int, label string) {
 			if j := h.assignmentIndex(id); label == "Delete" && j >= 0 {
-				h.r.data.Assignments = slices.Delete(h.r.data.Assignments, j, j+1)
+				h.r.data.DeleteAssignment(j)
 				h.save()
 			}
 			h.show()
@@ -382,12 +377,14 @@ func GroupHeading(data *model.AppData, courseIndex int) string {
 	return s
 }
 
-// NowRowText is one Now list row: a colored dot, the title, whether it's
-// a task or an assignment, and its due date and state.
+// NowRowText is one Now list row: a colored dot, the title with its
+// priority (and "started" on an assignment), whether it's a task or an
+// assignment, and its due date and state.
 func NowRowText(data *model.AppData, it model.NowItem, now time.Time) string {
 	var details []string
 	dot := theme.TagYellow
 	badge := ""
+	marks := tasks.PriorityBadge(it.Priority)
 
 	switch it.Kind {
 	case model.ItemTask:
@@ -412,6 +409,7 @@ func NowRowText(data *model.AppData, it model.NowItem, now time.Time) string {
 				dot = theme.TagRed
 			}
 			badge = assignments.StateBadge(state)
+			marks = assignments.MetaBadges(data.Meta(a.ID))
 			if a.DueAt != nil {
 				details = append(details, "due "+DueWhen(*a.DueAt, now))
 			}
@@ -421,8 +419,11 @@ func NowRowText(data *model.AppData, it model.NowItem, now time.Time) string {
 		}
 	}
 
-	s := "  " + dot + "●" + theme.TagReset + " " + tview.Escape(it.Title) +
-		"   " + theme.TagMuted + tview.Escape(strings.Join(details, " · ")) + theme.TagReset
+	s := "  " + dot + "●" + theme.TagReset + " " + tview.Escape(it.Title)
+	if marks != "" {
+		s += " " + marks
+	}
+	s += "   " + theme.TagMuted + tview.Escape(strings.Join(details, " · ")) + theme.TagReset
 	if badge != "" {
 		s += "  " + badge
 	}

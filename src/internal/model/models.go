@@ -105,6 +105,9 @@ type Task struct {
 	Cadence     string     `json:"cadence,omitempty"`
 	LastDone    *time.Time `json:"last_done,omitempty"`
 	SnoozeUntil *time.Time `json:"snooze_until,omitempty"`
+
+	// Priority is "low", "medium", "high" or empty for none (US-22).
+	Priority string `json:"priority,omitempty"`
 }
 
 // Note data: free-form text written in the notes page. The first line
@@ -124,4 +127,22 @@ type AppData struct {
 	Assignments []Assignment `json:"assignments"`
 	Tasks       []Task       `json:"tasks"`
 	Notes       []Note       `json:"notes"`
+
+	// AssignmentMeta holds the user's own fields for assignments, keyed by
+	// Assignment.ID, apart from the assignment list that Canvas sync
+	// replaces (US-22).
+	AssignmentMeta map[string]AssignmentMeta `json:"assignment_meta,omitempty"`
+}
+
+// AssignmentMeta is what the user adds to an assignment in VIO: a
+// priority, a "started" flag, a time estimate and a note. Canvas has none
+// of these, so sync never changes them. OrphanedAt is set when the
+// assignment is no longer in Canvas; the entry is dropped 30 days later
+// unless the assignment comes back.
+type AssignmentMeta struct {
+	Priority        string     `json:"priority,omitempty"`
+	Started         bool       `json:"started,omitempty"`
+	EstimateMinutes int        `json:"estimate_minutes,omitempty"`
+	Note            string     `json:"note,omitempty"`
+	OrphanedAt      *time.Time `json:"orphaned_at,omitempty"`
 }

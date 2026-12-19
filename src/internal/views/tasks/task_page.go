@@ -148,6 +148,7 @@ func renderTaskDetail(data *model.AppData, t model.Task) string {
 		due := t.DueAt.In(time.Local)
 		b.WriteString(detail.Field("Due", due.Format("Mon Jan 2 2006, 3:04 PM")+theme.TagMuted+"  ("+dates.Relative(due, now)+")"+theme.TagReset))
 	}
+	b.WriteString(detail.Field("Priority", PriorityText(t.Priority)))
 	if t.StartsAt != nil {
 		b.WriteString(detail.Field("Starts", t.StartsAt.In(time.Local).Format("Mon Jan 2, 3:04 PM")))
 	}

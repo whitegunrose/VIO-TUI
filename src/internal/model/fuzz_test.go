@@ -208,13 +208,15 @@ func FuzzBucket(f *testing.F) {
 }
 
 // fuzzHomeData builds tasks and assignments from fuzzer bytes, 5 bytes an
-// item: kind, flags, a due offset from now (in 17-minute steps, up to
-// about a year either way) and a course. Titles come from a small set so
-// ties in due date and title are common.
+// item: kind (with title and priority), flags, a due offset from now (in
+// 17-minute steps, up to about a year either way) and a course. Titles
+// and priorities come from small sets so ties are common; an
+// assignment's priority and started flag go in AssignmentMeta.
 func fuzzHomeData(now time.Time, raw []byte) AppData {
 	d := AppData{Courses: []Course{{ID: "c0", Code: "COMP 440"}, {ID: "c1", Code: "COMP 467"}, {ID: "c2", Code: "GEOL 112"}}}
 	titles := []string{"Lab", "Quiz", "Lab "}
 	courses := []string{"", "c0", "c1", "c2", "gone"}
+	priorities := []string{"", PriorityLow, PriorityMedium, PriorityHigh, " High", "urgent"}
 	for i := 0; i+5 <= len(raw) && i < 5*60; i += 5 {
 		b := raw[i : i+5]
 		var due *time.Time
@@ -226,9 +228,10 @@ func fuzzHomeData(now time.Time, raw []byte) AppData {
 		id := string(rune('a'+i%26)) + string(rune('a'+i/26%26))
 		title := titles[int(b[0]>>1)%len(titles)]
 		course := courses[int(b[4])%len(courses)]
+		priority := priorities[int(b[0]>>3)%len(priorities)]
 		if b[0]%2 == 0 {
 			d.Tasks = append(d.Tasks, Task{
-				ID: id, Title: title, CourseID: course, DueAt: due,
+				ID: id, Title: title, CourseID: course, DueAt: due, Priority: priority,
 				Status:  []string{"in_progress", "complete", "overdue"}[int(b[1]>>1)%3],
 				Cadence: []string{"", CadenceDaily, CadenceWeekly}[int(b[1]>>3)%3],
 			})
@@ -241,6 +244,12 @@ func fuzzHomeData(now time.Time, raw []byte) AppData {
 			ID: id, Name: title, CourseID: course, DueAt: due,
 			HasSubmitted: b[1]&2 != 0, IsMissing: b[1]&4 != 0, IsLate: b[1]&8 != 0,
 		})
+		if m := (AssignmentMeta{Priority: priority, Started: b[1]&16 != 0}); !m.Empty() {
+			if d.AssignmentMeta == nil {
+				d.AssignmentMeta = map[string]AssignmentMeta{}
+			}
+			d.AssignmentMeta[id] = m
+		}
 	}
 	return d
 }
@@ -250,6 +259,8 @@ func fuzzHomeSeeds(f *testing.F) {
 	f.Add(int64(1805102400), []byte{1, 0, 0, 0, 1, 1, 0, 0, 0, 2, 3, 2, 1, 0, 3, 0, 1, 0, 0, 4, 4, 16, 0, 1, 0})
 	f.Add(int64(1793520000), []byte{1, 0, 255, 0, 1, 1, 0, 254, 200, 2, 0, 9, 0, 0, 0, 2, 17, 0, 0, 1})
 	f.Add(int64(0), []byte{})
+	// US-22: tasks and assignments with each priority, some started
+	f.Add(int64(1797379380), []byte{24, 0, 0, 40, 1, 8, 0, 0, 20, 1, 16, 1, 0, 0, 0, 33, 16, 0, 9, 2, 25, 18, 255, 0, 3, 41, 0, 0, 3, 4})
 }
 
 // Law B6: the Now list holds exactly the tasks whose bucket is Now plus
@@ -362,13 +373,13 @@ func FuzzNowList(f *testing.F) {
 }
 
 // Law B8: the Tasks page's four bucket lists together hold every task
-// exactly once, each in the bucket Bucket gives it, ordered by due date
-// (undated last), then title and ID; reversing the saved order of tasks
-// doesn't change any list.
+// exactly once, each in the bucket Bucket gives it, ordered by priority
+// (high, medium, low, none), then due date (undated last), then title and
+// ID; reversing the saved order of tasks doesn't change any list.
 // Law B9: grouping a bucket list by course keeps every item once, puts
 // groups in course order with "no course" last and none empty, puts each
-// item in its own course's group and keeps the due-date order inside a
-// group.
+// item in its own course's group and keeps the priority and due-date
+// order inside a group.
 func FuzzBucketTasks(f *testing.F) {
 	fuzzHomeSeeds(f)
 	f.Fuzz(func(t *testing.T, nowSec int64, raw []byte) {
@@ -394,8 +405,8 @@ func FuzzBucketTasks(f *testing.F) {
 				if got := Bucket(d.Tasks[it.Index], now); got != b {
 					t.Fatalf("task %+v is listed in %s but its bucket is %s", d.Tasks[it.Index], b, got)
 				}
-				// Law B8: due date order
-				if j > 0 && nowItemLess(it, items[j-1]) {
+				// Law B8: priority, then due date order
+				if j > 0 && PriorityItemLess(it, items[j-1]) {
 					t.Fatalf("bucket %s out of order: %+v", b, items)
 				}
 				seen[it.ID]++
@@ -429,7 +440,7 @@ func FuzzBucketTasks(f *testing.F) {
 					if it.CourseIndex != g.CourseIndex {
 						t.Fatalf("item %+v in group for course %d", it, g.CourseIndex)
 					}
-					if j > 0 && nowItemLess(it, g.Items[j-1]) {
+					if j > 0 && PriorityItemLess(it, g.Items[j-1]) {
 						t.Fatalf("bucket %s group %d out of order: %+v", b, g.CourseIndex, g.Items)
 					}
 				}
@@ -462,6 +473,82 @@ func FuzzBucketTasks(f *testing.F) {
 		for _, b := range Buckets {
 			if n := len(d.BucketTasks(b, now)); n != counts[b] {
 				t.Fatalf("bucket %s lists %d tasks but BucketCounts says %d", b, n, counts[b])
+			}
+		}
+	})
+}
+
+// Law M8: the Assignments page's groups hold every assignment exactly
+// once: submitted ones in done, others that need attention in attention,
+// the rest in upcoming. Inside each group they are ordered by the user's
+// priority (high, medium, low, none), then due date (oldest first, but
+// newest first for submitted; undated last), then name and ID, and
+// reversing the saved order of assignments doesn't change any group.
+func FuzzAssignmentGroups(f *testing.F) {
+	fuzzHomeSeeds(f)
+	f.Fuzz(func(t *testing.T, nowSec int64, raw []byte) {
+		const span = int64(1) << 33
+		now := time.Unix(nowSec%span, 0)
+		d := fuzzHomeData(now, raw)
+		attention, upcoming, done := d.AssignmentGroups(now)
+
+		seen := map[int]int{}
+		ordered := func(name string, idx []int, newestFirst bool, in func(Assignment) bool) []string {
+			var ids []string
+			for j, i := range idx {
+				a := d.Assignments[i]
+				seen[i]++
+				ids = append(ids, a.ID)
+				if !in(a) {
+					t.Fatalf("assignment %+v is in %s", a, name)
+				}
+				if j == 0 {
+					continue
+				}
+				p := d.Assignments[idx[j-1]]
+				rp, ra := PriorityRank(d.Meta(p.ID).Priority), PriorityRank(d.Meta(a.ID).Priority)
+				if rp != ra {
+					if rp < ra {
+						t.Fatalf("%s: %s (priority %d) before %s (priority %d)", name, p.ID, rp, a.ID, ra)
+					}
+					continue
+				}
+				switch {
+				case p.DueAt == nil && a.DueAt != nil:
+					t.Fatalf("%s: undated %s before dated %s", name, p.ID, a.ID)
+				case p.DueAt != nil && a.DueAt != nil && !p.DueAt.Equal(*a.DueAt):
+					if newestFirst == p.DueAt.Before(*a.DueAt) {
+						t.Fatalf("%s: %s due %v and %s due %v out of order", name, p.ID, p.DueAt, a.ID, a.DueAt)
+					}
+				case (p.DueAt == nil) == (a.DueAt == nil) && (p.DueAt == nil || p.DueAt.Equal(*a.DueAt)):
+					if p.Name > a.Name || (p.Name == a.Name && p.ID > a.ID) {
+						t.Fatalf("%s: tie between %s and %s not broken by name and ID", name, p.ID, a.ID)
+					}
+				}
+			}
+			return ids
+		}
+		var got [][]string
+		got = append(got, ordered("attention", attention, false, func(a Assignment) bool { return !a.Done() && a.NeedsAttention(now) }))
+		got = append(got, ordered("upcoming", upcoming, false, func(a Assignment) bool { return !a.Done() && !a.NeedsAttention(now) }))
+		got = append(got, ordered("done", done, true, func(a Assignment) bool { return a.Done() }))
+		for i := range d.Assignments {
+			if seen[i] != 1 {
+				t.Fatalf("assignment %+v is in the groups %d times", d.Assignments[i], seen[i])
+			}
+		}
+
+		// Saved order doesn't matter
+		rev := AppData{Courses: d.Courses, AssignmentMeta: d.AssignmentMeta}
+		for i := len(d.Assignments) - 1; i >= 0; i-- {
+			rev.Assignments = append(rev.Assignments, d.Assignments[i])
+		}
+		ra, ru, rd := rev.AssignmentGroups(now)
+		for gi, idx := range [][]int{ra, ru, rd} {
+			for j, i := range idx {
+				if rev.Assignments[i].ID != got[gi][j] {
+					t.Fatalf("group %d order depends on saved order:\n %v\n at %d: %s", gi, got[gi], j, rev.Assignments[i].ID)
+				}
 			}
 		}
 	})

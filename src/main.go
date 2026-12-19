@@ -106,6 +106,9 @@ func main() {
 				updated.Notes = data.Notes
 				updated.Courses = canvas.MergeCourses(data.Courses, updated.Courses)
 				updated.Assignments = canvas.KeepManual(updated.Assignments, data.Assignments)
+				// The user's own assignment fields survive the sync; ones for
+				// assignments gone from Canvas are kept 30 days (US-22)
+				updated.AssignmentMeta = canvas.ReconcileMeta(data.AssignmentMeta, updated.Assignments, time.Now())
 				*data = updated
 
 				if err := store.SaveAppData(*data); err != nil {
