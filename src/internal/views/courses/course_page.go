@@ -2,6 +2,7 @@ package courses
 
 import (
 	"VIO/internal/dates"
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/theme"
 	"VIO/internal/views/detail"
@@ -13,15 +14,26 @@ import (
 	"github.com/rivo/tview"
 )
 
+// The course page's keys (US-30); m is offered when meetings can be
+// edited from where the page was opened.
+var (
+	CourseKeys     = []keys.Binding{detail.Scroll, detail.Back}
+	CourseEditKeys = []keys.Binding{
+		{Key: "m", Label: "edit meeting times", Help: "edit the course's meeting times", Footer: true},
+		detail.Scroll,
+		detail.Back,
+	}
+)
+
 // CourseDetailPage shows everything about one course: meeting times (and
 // any overlaps with other classes), open assignments, open tasks, and
 // notes linked to it. index is the course's position in data.Courses.
 // onEditMeetings, when not nil, is offered on the m key.
 func CourseDetailPage(data *model.AppData, index int, onEditMeetings func(), returnTo func()) tview.Primitive {
-	hints := theme.KeyHints("j/k", "scroll", "esc", "back")
+	bindings := CourseKeys
 	var onKey func(rune) bool
 	if onEditMeetings != nil {
-		hints = theme.KeyHints("m", "edit meeting times", "j/k", "scroll", "esc", "back")
+		bindings = CourseEditKeys
 		onKey = func(r rune) bool {
 			if r == 'm' || r == 'M' {
 				onEditMeetings()
@@ -30,7 +42,7 @@ func CourseDetailPage(data *model.AppData, index int, onEditMeetings func(), ret
 			return false
 		}
 	}
-	page, _, _ := detail.Page("Course", renderCoursePage(data, index), hints, onKey, returnTo)
+	page, _, _ := detail.Page("Course", renderCoursePage(data, index), bindings, onKey, returnTo)
 	return page
 }
 

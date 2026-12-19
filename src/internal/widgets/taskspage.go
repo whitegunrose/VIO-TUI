@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/store"
 	"VIO/internal/theme"
@@ -50,8 +51,20 @@ type tasksPage struct {
 	message string
 }
 
-var tasksHints = theme.KeyHints("tab", "bucket", "g", "order", "enter", "open", "x", "done", "u", "undo", "z", "snooze") +
-	"\n" + theme.KeyHints("+", "add", "e", "edit", "-", "delete", "j/k", "move", "1–6", "pages", "esc", "home", "q", "quit")
+// TasksKeys are the Tasks page's keys (US-30): its footer and ? overlay.
+var TasksKeys = []keys.Binding{
+	{Key: "tab", Label: "bucket", Help: "next bucket: Now, Later, Brain Dump, Archive", Footer: true},
+	{Key: "g", Label: "order", Help: "order by priority and due date, or group by course", Footer: true},
+	{Key: "enter", Label: "open", Help: "open the selected task", Footer: true},
+	{Key: "x", Label: "done", Help: "check off the selected task (also space)", Footer: true},
+	{Key: "u", Label: "undo", Help: "undo a daily or weekly task's check-off", Footer: true},
+	{Key: "z", Label: "snooze", Help: "snooze the selected task until tomorrow, or un-snooze it", Footer: true},
+	{Key: "+", Label: "add", Help: "add a task", Footer: true},
+	{Key: "e", Label: "edit", Help: "edit the selected task", Footer: true},
+	{Key: "-", Label: "delete", Help: "delete the selected task (also d)", Footer: true},
+	{Key: "j/k", Label: "move", Help: "move through the list (or ↑/↓)", Footer: true},
+	{Key: "esc", Label: "home", Help: "back to Home", Footer: true},
+}
 
 func newTasksPage(r *Router) *tasksPage {
 	p := &tasksPage{r: r, bucket: model.BucketNow}
@@ -94,6 +107,7 @@ func newTasksPage(r *Router) *tasksPage {
 	})
 
 	p.page.SetInputCapture(p.handleKey)
+	keys.Register("Tasks", p.page, func() []keys.Binding { return TasksKeys })
 	return p
 }
 
@@ -204,7 +218,7 @@ func (p *tasksPage) setMessage(msg string) {
 }
 
 func (p *tasksPage) showMessage() {
-	text := tasksHints
+	text := keys.Footer(TasksKeys, keys.RouterGlobal)
 	if p.message != "" {
 		text += "\n" + p.message
 	}
@@ -247,9 +261,6 @@ func (p *tasksPage) handleKey(event *tcell.EventKey) *tcell.EventKey {
 			return tcell.NewEventKey(tcell.KeyDown, 0, tcell.ModNone)
 		case 'k':
 			return tcell.NewEventKey(tcell.KeyUp, 0, tcell.ModNone)
-		case 'q', 'Q':
-			p.r.app.Stop()
-			return nil
 		case 'g', 'G':
 			p.byCourse = !p.byCourse
 			p.render()

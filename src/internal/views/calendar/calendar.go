@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"VIO/internal/asciiart"
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/theme"
 	"VIO/internal/views/schedule"
@@ -33,6 +34,27 @@ type viewMode int
 const (
 	weekMode viewMode = iota
 	monthMode
+)
+
+// The calendar's keys (US-30), in week view and in month view.
+var (
+	WeekKeys = []keys.Binding{
+		{Key: "←/→", Label: "day", Help: "previous / next day (also h / l)", Footer: true},
+		{Key: "n/p", Label: "week", Help: "next / previous week", Footer: true},
+		{Key: "j/k", Label: "scroll", Help: "scroll the day's hours (or ↑/↓)", Footer: true},
+		{Key: "enter", Label: "open day", Help: "open the selected day's schedule", Footer: true},
+		{Key: "t", Label: "today", Help: "jump to today", Footer: true},
+		{Key: "v", Label: "month view", Help: "switch to the month view", Footer: true},
+		{Key: "esc", Label: "back", Help: "go back", Footer: true},
+	}
+	MonthKeys = []keys.Binding{
+		{Key: "←/→/↑/↓", Label: "move day", Help: "move the selected day (also h / l)", Footer: true},
+		{Key: "n/p", Label: "month", Help: "next / previous month", Footer: true},
+		{Key: "enter", Label: "open day", Help: "open the selected day's schedule", Footer: true},
+		{Key: "t", Label: "today", Help: "jump to today", Footer: true},
+		{Key: "v", Label: "week view", Help: "switch to the week view", Footer: true},
+		{Key: "esc", Label: "back", Help: "go back", Footer: true},
+	}
 )
 
 func CalendarPage(app *tview.Application, data *model.AppData, returnTo func()) tview.Primitive {
@@ -102,8 +124,8 @@ func CalendarPage(app *tview.Application, data *model.AppData, returnTo func()) 
 		AddPage("week", weekBody, true, true).
 		AddPage("month", monthBody, true, false)
 
-	weekHelp := theme.KeyHints("←/→", "day", "n/p", "week", "j/k", "scroll", "enter", "open day", "t", "today", "v", "month view")
-	monthHelp := theme.KeyHints("arrows", "move day", "n/p", "month", "enter", "open day", "t", "today", "v", "week view")
+	weekHelp := keys.Footer(WeekKeys, keys.Global)
+	monthHelp := keys.Footer(MonthKeys, keys.Global)
 
 	footer := tview.NewTextView().
 		SetTextAlign(tview.AlignCenter).
@@ -126,6 +148,13 @@ func CalendarPage(app *tview.Application, data *model.AppData, returnTo func()) 
 		AddItem(header, 0, 2, false).
 		AddItem(body, 0, 5, false).
 		AddItem(footer, 0, 1, false)
+
+	keys.Register("Calendar", page, func() []keys.Binding {
+		if mode == weekMode {
+			return WeekKeys
+		}
+		return MonthKeys
+	})
 
 	page.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		switch event.Key() {

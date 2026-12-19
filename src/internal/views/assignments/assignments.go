@@ -2,6 +2,7 @@ package assignments
 
 import (
 	"VIO/internal/dates"
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/store"
 	"VIO/internal/theme"
@@ -18,6 +19,24 @@ import (
 // attention (missing or past due), upcoming ones, and (toggled with s)
 // submitted ones. Canvas assignments are read-only; assignments added
 // here with + are manual and can be edited and deleted.
+// ListKeys are the Assignments page's keys (US-30); s's label says what
+// it will do.
+func ListKeys(showDone bool) []keys.Binding {
+	toggle := "show submitted"
+	if showDone {
+		toggle = "hide submitted"
+	}
+	return []keys.Binding{
+		{Key: "enter", Label: "open", Help: "open the selected assignment", Footer: true},
+		{Key: "+", Label: "add", Help: "add an assignment of your own (also a)", Footer: true},
+		{Key: "e", Label: "edit / your notes", Help: "edit a manual assignment, or your notes on a Canvas one", Footer: true},
+		{Key: "-", Label: "remove", Help: "delete a manual assignment (also d)", Footer: true},
+		{Key: "s", Label: toggle, Help: toggle + " assignments", Footer: true},
+		{Key: "j/k", Label: "move", Help: "move through the list (or ↑/↓)", Footer: true},
+		{Key: "esc", Label: "back", Help: "go back", Footer: true},
+	}
+}
+
 func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func()) tview.Primitive {
 
 	// Header
@@ -73,11 +92,7 @@ func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func(
 	// Footer
 
 	help := func(showDone bool) string {
-		toggle := "show submitted"
-		if showDone {
-			toggle = "hide submitted"
-		}
-		return theme.KeyHints("enter", "open", "+", "add", "e", "edit / your notes", "-", "remove", "s", toggle, "j/k", "move") +
+		return keys.Footer(ListKeys(showDone), keys.Global) +
 			"\n" + theme.TagMuted + "Canvas assignments are read-only apart from your notes; + adds your own." + theme.TagReset
 	}
 	footer := tview.NewTextView().
@@ -220,6 +235,8 @@ func AssignmentsPage(app *tview.Application, data *model.AppData, returnTo func(
 		})
 		app.SetRoot(detailPage, true).SetFocus(detailPage)
 	}
+
+	keys.Register("Assignments", page, func() []keys.Binding { return ListKeys(showDone) })
 
 	list.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		switch event.Key() {

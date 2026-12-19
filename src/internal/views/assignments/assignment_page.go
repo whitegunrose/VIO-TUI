@@ -2,6 +2,7 @@ package assignments
 
 import (
 	"VIO/internal/dates"
+	"VIO/internal/keys"
 	"VIO/internal/model"
 	"VIO/internal/theme"
 	"VIO/internal/views/detail"
@@ -15,20 +16,36 @@ import (
 	"github.com/rivo/tview"
 )
 
+// The assignment page's keys (US-30): a Canvas assignment's own fields
+// are read-only, so e edits only your notes on it.
+var (
+	CanvasAssignmentKeys = []keys.Binding{
+		{Key: "e", Label: "your notes", Help: "edit your priority, started, estimate and note", Footer: true},
+		detail.Scroll,
+		detail.Back,
+	}
+	ManualAssignmentKeys = []keys.Binding{
+		{Key: "e", Label: "edit", Help: "edit the assignment and your notes on it", Footer: true},
+		{Key: "-", Label: "delete", Help: "delete the assignment (also d)", Footer: true},
+		detail.Scroll,
+		detail.Back,
+	}
+)
+
 // AssignmentDetailPage shows one assignment. done is called with "edit"
 // when e is pressed (EditForm opens the right form), "delete" when - is
 // pressed on a manual assignment, or "" on Esc.
 func AssignmentDetailPage(app *tview.Application, data *model.AppData, id string, done func(action string)) tview.Primitive {
 	i := slices.IndexFunc(data.Assignments, func(a model.Assignment) bool { return a.ID == id })
 	if i < 0 {
-		page, _, _ := detail.Page("Assignment", theme.TagMuted+"This assignment no longer exists."+theme.TagReset, "", nil, func() { done("") })
+		page, _, _ := detail.Page("Assignment", theme.TagMuted+"This assignment no longer exists."+theme.TagReset, []keys.Binding{detail.Back}, nil, func() { done("") })
 		return page
 	}
 	a := data.Assignments[i]
 
-	hints := theme.KeyHints("e", "your notes", "j/k", "scroll", "esc", "back")
+	bindings := CanvasAssignmentKeys
 	if a.Manual {
-		hints = theme.KeyHints("e", "edit", "-", "delete", "j/k", "scroll", "esc", "back")
+		bindings = ManualAssignmentKeys
 	}
 
 	// e edits a manual assignment, or the user's notes on a Canvas one
@@ -46,7 +63,7 @@ func AssignmentDetailPage(app *tview.Application, data *model.AppData, id string
 		return false
 	}
 
-	page, _, _ := detail.Page("Assignment", renderAssignmentDetail(data, a), hints, onKey, func() { done("") })
+	page, _, _ := detail.Page("Assignment", renderAssignmentDetail(data, a), bindings, onKey, func() { done("") })
 	return page
 }
 

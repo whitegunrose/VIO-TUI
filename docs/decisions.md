@@ -13,6 +13,15 @@ Affects: <packages, laws, files>
 
 ---
 
+## 2026-12-18 · US-30 · Key registry and the ? overlay
+Decision:
+- Every page declares its keys once, as a `[]keys.Binding` next to its code; the footer and the `?` overlay are both built from it. Pages with modes give one list per mode.
+- `?` and `q` work on every page that registered its keys, handled once in `Router.Capture`, and never while typing (text fields, text areas, dropdowns, checkboxes, forms, buttons, pop-ups). `q` replaces the per-page quit keys, so it now also quits from the calendar, courses, notes, assignments, the day schedule and detail pages. `1`–`6` keep the US-41 rule (only on pages the router opened); the overlay lists them only there.
+- The global list holds only keys that exist: `/` (US-24) and `:` (US-23) join it when they are built. Esc stays a page key, because it means "back" on some pages and "home" on others.
+- tview can't report the current root, so pages register their root under a stable name (`keys.Register`); `?` finds the registered page that has focus. Forms and the Canvas settings page don't register: `?` is typed there, and their own instructions stay.
+Why: Settled while building US-30; the plan was written before the US-41 router, which already owns the app-wide key handler.
+Affects: new `internal/keys`, `internal/widgets` (router, overlay, Home, Tasks, School), every `internal/views` page's footer, `internal/views/detail`
+
 ## 2026-12-18 · US-22 · Priority order after the Tasks page rework
 Decision:
 - The 2026-11-20 rule "priority, then due date inside each Tasks column" now applies to the Tasks page's buckets (US-46): inside every bucket, and inside each course group when `g` groups them, tasks sort by priority (high, medium, low, none), then due date. Laws B8 and B9 say so; the order strip reads "by priority, due" / "by course".
