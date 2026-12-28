@@ -6,7 +6,7 @@ toolchain go1.26.12
 
 require (
 	github.com/gdamore/tcell/v2 v2.13.10
-	github.com/mattn/go-runewidth v0.0.33
+	github.com/mattn/go-runewidth v0.0.34
 	github.com/rivo/tview v0.42.0
 )
 
